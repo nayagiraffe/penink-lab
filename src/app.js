@@ -14924,10 +14924,10 @@ function no() {
     }
   }
   async function C(event) {
-    let t = event.target.files && event.target.files[0];
-    if (((event.target.value = ``), t))
+    let file = event.target.files && event.target.files[0];
+    if (((event.target.value = ``), file))
       try {
-        let imported = await Je(new Uint8Array(await t.arrayBuffer())),
+        let imported = await Je(new Uint8Array(await file.arrayBuffer())),
           localSnapshot = await e.store.snapshot(),
           localOnlyCounts = Object.fromEntries(Object.entries(localSnapshot.collections).map(([collection, records]) => {
             let backupIds = new Set((imported.snapshot.collections[collection] || []).filter((record) => !record.deleted).map((record) => record.id));
@@ -14946,7 +14946,7 @@ function no() {
           localActivePhotoIds = new Set(Ke(localSnapshot).filter((id) => t.has(`local:` + id))),
           backupPhotoIds = new Set(imported.photos.map((photo) => photo.id)),
           localPhotoLossCount = [...localActivePhotoIds].filter((id) => !backupPhotoIds.has(id)).length;
-        (o({ ...imported, sourceName: t.name, localOnlyCounts, mergeStats: mergeResult.stats, mergePhotoCount: localPhotoIds.size + mergePhotoAdds, mergePhotoAdds, newerLocalCounts, localPhotoLossCount }), c(``));
+        (o({ ...imported, sourceName: file.name, localOnlyCounts, mergeStats: mergeResult.stats, mergePhotoCount: localPhotoIds.size + mergePhotoAdds, mergePhotoAdds, newerLocalCounts, localPhotoLossCount }), c(``));
       } catch (e) {
         c(e.message);
       }
@@ -15582,7 +15582,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.136.0`;
+  oo = `1.136.1`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
