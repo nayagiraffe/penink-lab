@@ -2219,6 +2219,8 @@ function jt(e, t = {}) {
       let e = v(a.flow);
       e !== null && ((o = e), (c = `user_checked_external`));
     }
+    if (o === null && e.flowLevel !== `` && e.flowLevel !== null && e.flowLevel !== void 0 && Number.isFinite(Number(e.flowLevel)))
+      ((o = Math.max(-1, Math.min(1, Number(e.flowLevel) / 2))), (c = `user_ink_record`));
     if (o === null && e.flow) {
       let t = v(e.flow);
       t !== null && ((o = t), (c = `user_ink_record`));
@@ -2227,13 +2229,18 @@ function jt(e, t = {}) {
       let e = v(i.flow);
       e !== null && ((o = e), (c = `user_hands_on_matching_pen`));
     }
-    let u = /shimmer|glitter|펄|쉬머/.test(r + ` ` + s(e.flow)),
+    let effects = inkEffects(e),
+      levelStrength = (level, fallback) => ({ trace: 0.25, low: 0.45, medium: 0.7, high: 1 })[level] ?? fallback,
+      shimmerStrength = levelStrength(e.shimmerLevel, effects.includes(`shimmer`) || /shimmer|glitter|펄|쉬머/.test(r + ` ` + s(e.flow)) ? 1 : 0),
+      sheenStrength = levelStrength(e.sheenLevel, effects.includes(`sheen`) || /sheen|테\b|광택/.test(r) || !!(n?.sheen && n.sheen !== `없음`) || !!(i?.sheen && i.sheen !== `없음`) ? 1 : 0),
+      shadingStrength = levelStrength(e.shadingLevel, effects.includes(`shading`) || effects.includes(`multi-shading`) || /shading|농담/.test(r) || !!(n?.shading && n.shading !== `없음`) || !!(i?.shading && i.shading !== `없음`) ? 1 : 0),
+      u = shimmerStrength > 0,
       f =
-        /sheen|테\b|광택/.test(r) ||
+        sheenStrength > 0 ||
         !!(n?.sheen && n.sheen !== `없음`) ||
         !!(i?.sheen && i.sheen !== `없음`),
       p =
-        /shading|농담/.test(r) ||
+        shadingStrength > 0 ||
         !!(n?.shading && n.shading !== `없음`) ||
         !!(i?.shading && i.shading !== `없음`),
       m =
@@ -2247,6 +2254,8 @@ function jt(e, t = {}) {
       h =
         i && i.lubrication !== `` && Number.isFinite(Number(i.lubrication))
           ? Number(i.lubrication)
+          : e.lubricationLevel !== `` && e.lubricationLevel !== null && e.lubricationLevel !== void 0 && Number.isFinite(Number(e.lubricationLevel))
+            ? Number(e.lubricationLevel)
           : typeof e.lubrication == `number` &&
               e.lubrication >= -2 &&
               e.lubrication <= 2
@@ -2264,16 +2273,19 @@ function jt(e, t = {}) {
       supply: o,
       quality: c,
       shimmer: u,
+      shimmerStrength,
       sheen: f,
+      sheenStrength,
       shading: p,
+      shadingStrength,
       feather: m,
       lubrication: h,
       viscosity: g,
       surfaceTension: _,
       verifiedHandOn: i,
       checkedExternal: a,
-      flowRecorded: !!String(e.flow || ``).trim() &&
-        !/^(미확인|unknown|없음|n\/a)$/i.test(String(e.flow).trim()),
+      flowRecorded: (e.flowLevel !== `` && e.flowLevel !== null && e.flowLevel !== void 0) || (!!String(e.flow || ``).trim() &&
+        !/^(미확인|unknown|없음|n\/a)$/i.test(String(e.flow).trim())),
     };
   }
   let S = (e) => e != null && e !== `` && Number.isFinite(Number(e));
@@ -2291,85 +2303,103 @@ function jt(e, t = {}) {
       }[r] || [1, 1, 1, 1],
       u = 58,
       m = 0,
-      h = i.wetness;
-    if (
-      (h === null
-        ? ((h =
-            i.region === `east` && (i.nib === `ultrafine` || i.nib === `fine`)
-              ? -0.55
-              : i.region === `west` &&
-                  (i.nib === `ultrafine` || i.nib === `fine`)
-                ? 0.35
-                : 0),
-          i.region !== `unknown` &&
-            s.push(`제조사·닙 경향만 반영(개별 피드 미측정)`))
-        : ((m += 24), s.push(`사용자 입력 피드 흐름 반영`)),
-      i.nib === `unknown` ? c.push(`닙 유형 미확인`) : (m += 12),
-      i.region === `unknown`
-        ? c.push(`제조사별 기본 닙 경향 자료 없음`)
-        : (m += 6),
-      a.supply !== null)
-    ) {
+      h = i.wetness,
+      scoreBreakdown = { penInkFlow: 0, paperEvidence: 0, inkEffects: 0, colorHarmony: 0, usageHistory: 0, paperProfile: 0 },
+      addScore = (key, points) => {
+        u += points;
+        scoreBreakdown[key] += points;
+      };
+    if (h === null) {
+      h = i.region === `east` && (i.nib === `ultrafine` || i.nib === `fine`)
+        ? -0.55
+        : i.region === `west` && (i.nib === `ultrafine` || i.nib === `fine`)
+          ? 0.35
+          : 0;
+      if (i.region !== `unknown`) s.push(`제조사·닙 경향만 반영(개별 피드 미측정)`);
+    } else {
+      m += 24;
+      s.push(`사용자 입력 피드 흐름 반영`);
+    }
+    if (i.nib === `unknown`) c.push(`닙 유형 미확인`);
+    else m += 12;
+    if (i.region === `unknown`) c.push(`제조사별 기본 닙 경향 자료 없음`);
+    else m += 6;
+    if (a.supply !== null) {
       m += 16;
-      let e = h + a.supply * 0.9;
-      (i.nib === `ultrafine` || i.nib === `fine`
-        ? (e > 1.05
-            ? ((u -= Math.round((e - 1) * 17 * l[0])),
-              c.push(`가는 선 유지 주의: 잉크 공급이 풍부할 가능성`))
-            : e < -1.15
-              ? ((u -= Math.round((-1.15 - e) * 16 * l[0])),
-                c.push(`가는 닙에서 흐름 부족 가능성`))
-              : ((u += Math.round((8 - Math.abs(e - 0.05) * 6) * l[0])),
-                s.push(`가는 닙에 무난한 공급량 추정`)),
-          i.region === `east` &&
-            a.supply === 1 &&
-            i.wetness === null &&
-            s.push(`일본산 가는 닙: 풍부한 잉크도 후보`),
-          i.region === `west` &&
-            a.supply === 1 &&
-            i.wetness === null &&
-            c.push(`유럽산 가는 닙: 실제 선폭 시필 권장`))
-        : ((u += Math.round((7 - Math.abs(e - 0.35) * 5) * l[0])),
-          s.push(`닙과 흐름의 기본 적합성`)),
-        s.push(
-          a.quality === `user_hands_on_matching_pen`
-            ? `직접 시필 흐름(해당 만년필)`
-            : a.quality === `user_ink_record`
-              ? `잉크 카드에 기록한 흐름 반영 (${n.flow})`
-            : a.quality === `user_checked_external`
-              ? `사용자가 원문 확인한 외부 리뷰(독립 재검증 전)`
-              : a.quality === `review_rechecked`
-                ? `개별 리뷰 흐름(원문 재확인)`
-                : `개별 리뷰 흐름(이전 조사·재확인 대기)`,
-        ));
-    } else
+      let delivery = h + a.supply * 0.9;
+      if (i.nib === `ultrafine` || i.nib === `fine`) {
+        if (delivery > 1.05) {
+          addScore(`penInkFlow`, -Math.round((delivery - 1) * 17 * l[0]));
+          c.push(`가는 선 유지 주의: 잉크 공급이 풍부할 가능성`);
+        } else if (delivery < -1.15) {
+          addScore(`penInkFlow`, -Math.round((-1.15 - delivery) * 16 * l[0]));
+          c.push(`가는 닙에서 흐름 부족 가능성`);
+        } else {
+          addScore(`penInkFlow`, Math.round((8 - Math.abs(delivery - 0.05) * 6) * l[0]));
+          s.push(`가는 닙에 무난한 공급량 추정`);
+        }
+        if (i.region === `east` && a.supply === 1 && i.wetness === null)
+          s.push(`일본산 가는 닙: 풍부한 잉크도 후보`);
+        if (i.region === `west` && a.supply === 1 && i.wetness === null)
+          c.push(`유럽산 가는 닙: 실제 선폭 시필 권장`);
+      } else {
+        addScore(`penInkFlow`, Math.round((7 - Math.abs(delivery - 0.35) * 5) * l[0]));
+        s.push(`닙과 흐름의 기본 적합성`);
+      }
+      let flowDescription = a.quality === `user_hands_on_matching_pen`
+        ? `직접 시필 흐름(해당 만년필)`
+        : a.quality === `user_ink_record`
+          ? `잉크 카드에 기록한 흐름 반영 (${n.flowLevel !== `` && n.flowLevel !== null && n.flowLevel !== void 0 ? ({ "-2": `매우 건조`, "-1": `건조`, "0": `보통`, "1": `촉촉`, "2": `매우 촉촉` })[String(n.flowLevel)] : n.legacyFlow || n.flow || `기록됨`})`
+          : a.quality === `user_checked_external`
+            ? `사용자가 원문 확인한 외부 리뷰(독립 재검증 전)`
+            : a.quality === `review_rechecked`
+              ? `개별 리뷰 흐름(원문 재확인)`
+              : `개별 리뷰 흐름(이전 조사·재확인 대기)`;
+      s.push(flowDescription);
+    } else {
       c.push(
         a.flowRecorded
           ? `잉크 카드의 흐름 기록은 있으나 점수 기준으로 해석할 수 없는 표현`
           : `잉크 공급·흐름 데이터 미확인`,
       );
-    (a.feather === null
-      ? c.push(`종이별 퍼짐 정보 미확인`)
-      : ((m += 16),
-        (u -= Math.max(0, a.feather) * 9 * l[0]),
-        a.feather > 0
-          ? c.push(`종이에서 퍼짐/번짐 주의`)
-          : s.push(`종이상 번짐 경험 반영`)),
-      a.lubrication !== null &&
-        ((m += 10),
-        (u += Math.round(a.lubrication * 4 * l[0])),
-        s.push(`윤활감 평가 반영`)),
-      a.shimmer
-        ? ((u -= 19 * l[2]), c.push(`펄/쉬머: 피드 막힘·세척 주의`))
-        : (u += 3 * l[2]),
-      a.sheen && ((u -= 3 * l[2]), (u += 4 * l[3]), s.push(`광택(sheen) 표시`)),
-      a.shading && ((u += 4 * l[3]), s.push(`농담(shading) 표시`)));
+    }
+    if (a.feather === null) c.push(`종이별 퍼짐 정보 미확인`);
+    else {
+      m += 16;
+      addScore(`paperEvidence`, -Math.max(0, a.feather) * 9 * l[0]);
+      if (a.feather > 0) c.push(`종이에서 퍼짐/번짐 주의`);
+      else s.push(`종이상 번짐 경험 반영`);
+    }
+    if (a.lubrication !== null) {
+      m += 10;
+      addScore(`inkEffects`, Math.round(a.lubrication * 4 * l[0]));
+      s.push(`윤활감 평가 반영`);
+    }
+    if (a.shimmer) {
+      addScore(`inkEffects`, -Math.round(19 * a.shimmerStrength * l[2]));
+      c.push(n.shimmerLevel
+        ? `펄/쉬머: 피드 막힘·세척 주의 · 강도 ${Math.round(a.shimmerStrength * 100)}%`
+        : `펄/쉬머: 피드 막힘·세척 주의 (강도 미기록)`);
+    } else addScore(`inkEffects`, 3 * l[2]);
+    if (a.sheen) {
+      addScore(`inkEffects`, -Math.round(3 * a.sheenStrength * l[2]));
+      addScore(`inkEffects`, Math.round(4 * a.sheenStrength * l[3]));
+      s.push(n.sheenLevel
+        ? `광택(sheen) · 강도 ${Math.round(a.sheenStrength * 100)}%`
+        : `광택(sheen) 표시 · 강도 미기록`);
+    }
+    if (a.shading) {
+      addScore(`inkEffects`, Math.round(4 * a.shadingStrength * l[3]));
+      s.push(n.shadingLevel
+        ? `농담(shading) · 강도 ${Math.round(a.shadingStrength * 100)}%`
+        : `농담(shading) 표시 · 강도 미기록`);
+    }
     let g = o(`direction`).value === `pen`,
       v = o(`colorHint`).value;
     if (g && v !== `any`) {
       let e = v || f(t.brand + ` ` + t.name),
         r = p(n);
-      e && r && e === r && ((u += 5 * l[1]), s.push(`색상 조화(보조 점수)`));
+      e && r && e === r && (addScore(`colorHarmony`, 5 * l[1]), s.push(`색상 조화(보조 점수)`));
     }
     let y = [...e.history.filter((e) => e.penId === t.id && e.inkId === n.id)]
       .reverse()
@@ -2377,8 +2407,8 @@ function jt(e, t = {}) {
     (y &&
       ((m += 22),
       y.rating === `좋음`
-        ? ((u += 12), s.push(`실제 사용 평가: 좋음`))
-        : ((u -= 16), c.push(`실제 사용 평가: 별로`))),
+        ? (addScore(`usageHistory`, 12), s.push(`실제 사용 평가: 좋음`))
+        : (addScore(`usageHistory`, -16), c.push(`실제 사용 평가: 별로`))),
       a.viscosity !== null || a.surfaceTension !== null
         ? ((m += 7), s.push(`물성 실측값 기록 있음(수치 모델 검증 전)`))
         : c.push(`점도·표면장력 실측값 없음`));
@@ -2448,7 +2478,7 @@ function jt(e, t = {}) {
           Math.min(12, (t / n) * (1 + Math.min(0.35, (p - 1) * 0.12))),
         );
         P = Math.min(5, n);
-        ((u += e),
+        (addScore(`paperEvidence`, e),
           (m += Math.min(27, 13 + P * 3)),
           s.push(
             I
@@ -2523,32 +2553,61 @@ function jt(e, t = {}) {
         }
         paperAdjustment = Math.max(-5, Math.min(3, paperAdjustment));
         if (paperReasons.length) {
-          (u += paperAdjustment,
+          (addScore(`paperProfile`, paperAdjustment),
             s.push(`종이 프로필 기반 추정: ${paperReasons.join(` · `)}`));
         } else if (I.absorbency || I.texture || paperGsmValue(I.gsm) !== null) {
           s.push(`종이 프로필 확인: 입력된 특성으로 추가 점수 보정 근거를 찾지 못함`);
         }
       }
     }
-    let C =
+    let certainty =
       d(n)?.sourceVerification === `rechecked`
         ? 55
         : d(n)?.sourceVerification === `previous`
           ? 38
-          : 14;
-    return (
-      a.verifiedHandOn ? (C += 16) : a.checkedExternal && (C += 7),
-      i.wetness !== null && (C += 8),
-      P && (C += Math.min(25, 8 + P * 4)),
-      (C = Math.min(90, C)),
-      {
-        rawScore: Math.min(95, Math.max(8, u)),
-        score: Math.min(95, Math.max(8, Math.round(u))),
-        certainty: C,
-        why: s,
-        warnings: c,
-      }
-    );
+          : 14,
+      certaintyBreakdown = [{ label: `잉크 자료 검증 상태`, points: certainty }];
+    if (a.verifiedHandOn) {
+      certainty += 16;
+      certaintyBreakdown.push({ label: `이 조합의 직접 시필`, points: 16 });
+    } else if (a.checkedExternal) {
+      certainty += 7;
+      certaintyBreakdown.push({ label: `사용자가 확인한 외부 자료`, points: 7 });
+    }
+    if (a.quality === `user_ink_record` && a.supply !== null) {
+      certainty += 6;
+      certaintyBreakdown.push({ label: `잉크 카드 흐름 입력`, points: 6 });
+    }
+    if (i.wetness !== null) {
+      certainty += 8;
+      certaintyBreakdown.push({ label: `펜 피드 흐름 기록`, points: 8 });
+    }
+    if (P) {
+      let paperTestPoints = Math.min(25, 8 + P * 4);
+      certainty += paperTestPoints;
+      certaintyBreakdown.push({ label: `조합 시필 표본`, points: paperTestPoints });
+    }
+    let certaintyWasCapped = certainty > 90;
+    certainty = Math.min(90, certainty);
+    return {
+      rawScore: Math.min(95, Math.max(8, u)),
+      score: Math.min(95, Math.max(8, Math.round(u))),
+      scoreWasCapped: u < 8 || u > 95,
+      scoreBreakdown: [
+        { key: `base`, label: `기본 점수`, points: 58 },
+        { key: `penInkFlow`, label: `펜·잉크 흐름`, points: scoreBreakdown.penInkFlow },
+        { key: `paperEvidence`, label: `번짐·종이별 시필`, points: scoreBreakdown.paperEvidence },
+        { key: `inkEffects`, label: `잉크 효과·윤활`, points: scoreBreakdown.inkEffects },
+        { key: `colorHarmony`, label: `색상 조화`, points: scoreBreakdown.colorHarmony },
+        { key: `usageHistory`, label: `실제 사용 평가`, points: scoreBreakdown.usageHistory },
+        { key: `paperProfile`, label: `종이 프로필 추정`, points: scoreBreakdown.paperProfile },
+      ],
+      certainty,
+      certaintyWasCapped,
+      certaintyBreakdown,
+      why: s,
+      warnings: c,
+    };
   }
   function w(e, t) {
     let n = 2166136261;
@@ -2751,6 +2810,7 @@ function jt(e, t = {}) {
           k[D] &&
           a.indexOf(`실제 사용 평가: 좋음`) < 0 &&
           ((i += 2), a.push(`이 만년필에서 좋았던 색 계열 (+2)`)),
+        (e.scoreWasCapped = e.scoreWasCapped || (Number.isFinite(e.rawScore) ? e.rawScore : e.score) + i > 95 || (Number.isFinite(e.rawScore) ? e.rawScore : e.score) + i < 8),
         (e.rawScore = Math.min(95, Math.max(8, (Number.isFinite(e.rawScore) ? e.rawScore : e.score) + i))),
         (e.score = Math.round(e.rawScore)),
         (e.diversityAdj = i),
@@ -2853,6 +2913,7 @@ function jt(e, t = {}) {
       if (!e || !t || !n || _(t).indexOf(n.id) < 0) return e;
       var r = v(t, n, e);
       return (
+        (e.scoreWasCapped = e.scoreWasCapped || (Number.isFinite(e.rawScore) ? e.rawScore : e.score) + r.bonus > 95 || (Number.isFinite(e.rawScore) ? e.rawScore : e.score) + r.bonus < 8),
         (e.rawScore = Math.min(95, Math.max(8, (Number.isFinite(e.rawScore) ? e.rawScore : e.score) + r.bonus))),
         (e.score = Math.round(e.rawScore)),
         (e.companion = !0),
@@ -4985,7 +5046,7 @@ function ColorDeltaE00(hexA, hexB) {
   return Math.sqrt(Math.max(0, l * l + c * c + h * h + RT * c * h));
 }
 function J(e) {
-  if (Cn(e.colorHex)) return e.colorHex.toLowerCase();
+  if (Cn(e.colorHex) && !inkColorIssue(e)) return e.colorHex.toLowerCase();
   if (xn[e.hue]) return xn[e.hue];
   let t = Sn.find(([t]) => t.test(e.family || ``));
   return t ? t[1] : `#6b7280`;
@@ -5051,14 +5112,41 @@ function An(e) {
 function usableInkColor(ink) {
   let hex = ink && ink.colorHex;
   if (!Cn(hex)) return ``;
-  if (ink.colorSource !== `auto`) return hex.toLowerCase();
   let [r, g, b] = On(hex),
     max = Math.max(r, g, b),
     min = Math.min(r, g, b);
-  return max < 48 && max - min < 18 ? `` : hex.toLowerCase();
+  if (max < 48 && max - min < 18 && !inkClaimsDarkNeutral(ink)) return ``;
+  if (ink.colorSource === `auto`) {
+    let analysis = ink.colorAnalysis;
+    if (!analysis || !Number.isFinite(analysis.samples) || analysis.samples < 80 || !Number.isFinite(analysis.dominantShare) || analysis.dominantShare < 0.1)
+      return ``;
+  }
+  return hex.toLowerCase();
 }
-function hasUntrustedDarkPhotoColor(ink) {
-  return !!(ink && ink.colorSource === `auto` && Cn(ink.colorHex) && !usableInkColor(ink));
+function inkClaimsDarkNeutral(ink = {}) {
+  return /black|blue[\s-]?black|gray|grey|charcoal|noir|nero|schwarz|negro|黒|ブラック|블랙|검정|흑|그레이|회색|차콜|무채색/i.test(
+    `${ink.hue || ``} ${ink.family || ``} ${ink.name || ``}`,
+  );
+}
+function inkColorIssue(ink = {}) {
+  if (!Cn(ink.colorHex)) return `유효한 HEX 색상 코드가 없음`;
+  let [r, g, b] = On(ink.colorHex),
+    max = Math.max(r, g, b),
+    min = Math.min(r, g, b);
+  if (max < 48 && max - min < 18 && !inkClaimsDarkNeutral(ink))
+    return `HEX 색은 거의 검정에 가깝지만 잉크 이름·색 분류는 검정·회색 계열이 아니어서 비교에서 제외`;
+  if (ink.colorSource === `auto`) {
+    let analysis = ink.colorAnalysis;
+    if (!analysis || !Number.isFinite(analysis.samples) || analysis.samples < 80 || !Number.isFinite(analysis.dominantShare) || analysis.dominantShare < 0.1)
+      return `사진 추출 표본이 부족하거나 분석 기록이 없어 비교에서 제외`;
+  }
+  return ``;
+}
+function inkColorSourceLabel(ink = {}) {
+  return ({ auto: `사진 추출`, manual: `직접 입력`, catalog: `카탈로그` })[ink.colorSource] || `출처 미확인`;
+}
+function hasUntrustedInkColor(ink) {
+  return !!inkColorIssue(ink);
 }
 function jn(e, t, n) {
   let r = new Map();
@@ -6280,8 +6368,9 @@ function Cr({
             }),
             H(`p`, {
               class: `muted`,
-              children: `적합도는 이 만년필과 잉크 조합의 추천 점수이고, 근거 수준은 직접 시필·확인 자료의 충분함을 나타내요. 아래 항목은 점수에 반영된 근거와 아직 확인되지 않은 정보예요.`,
+              children: `적합도는 이 만년필과 잉크 조합의 추천 점수이고, 근거 수준은 직접 시필·확인 자료의 충분함을 나타내요. 근거 수준은 실제 적중 확률이 아니에요.`,
             }),
+            H(RecommendationScoreDetails, { match: recommendationContext.match }),
             recommendationContext.match.why?.length > 0 && H(`div`, {
               children: [
                 H(`b`, { children: `점수에 반영한 근거` }),
@@ -6303,11 +6392,11 @@ function Cr({
             H(`h3`, { children: `가까운 잉크 색상 · ΔE00` }),
             H(`p`, {
               class: `muted`,
-              children: `확인 가능한 HEX 색만 CIEDE2000으로 비교해요. ΔE00 2 이하는 거의 중복, 2~10은 비슷한 색으로 봅니다. 사진에서 찾은 어두운 무채색은 배경일 수 있어 비교에서 제외합니다.`,
+              children: `확인 가능한 HEX 색만 CIEDE2000으로 비교해요. ΔE00 2 이하는 거의 중복, 2~10은 비슷한 색 후보예요. 사진 추출 표본이 부족하거나 거의 검정인 HEX가 잉크 색 분류와 맞지 않으면 비교에서 제외합니다.`,
             }),
-            hasUntrustedDarkPhotoColor(e) && H(`p`, {
+            hasUntrustedInkColor(e) && H(`p`, {
               class: `hint`,
-              children: `사진에서 찾은 색 코드가 거의 검정인 무채색이라 비교에서 제외했어요. 잉크색이 넓게 보이는 영역에서 다시 추출하거나 색 코드를 확인해 입력해 주세요.`,
+              children: `${inkColorIssue(e)}. 잉크색이 넓게 보이는 영역에서 색을 다시 찾거나 HEX와 잉크 색 분류를 확인해 주세요.`,
             }),
             Cn(e.colorHex)
               ? colorNeighbors.length
@@ -6332,7 +6421,7 @@ function Cr({
                                 `${ink.brand} ${ink.name}`,
                                 H(`small`, {
                                   class: `muted`,
-                                  children: ` · ΔE00 ${delta.toFixed(1)} · ${delta <= 2 ? `거의 중복` : `비슷한 색`}`,
+                                  children: ` · ΔE00 ${delta.toFixed(1)} · ${delta <= 2 ? `거의 중복` : `비슷한 색`} · ${inkColorSourceLabel(ink)}`,
                                 }),
                               ],
                             }),
@@ -6396,8 +6485,23 @@ function Cr({
                 }),
             }),
             H(X, { k: `색 계열`, children: e.family }),
-            H(X, { k: `특성`, children: e.effect }),
-            H(X, { k: `흐름`, children: e.flow }),
+            H(X, { k: `잉크 효과`, children: inkEffectLabels(e) }),
+            H(X, {
+              k: `효과 강도`,
+              children: [
+                e.sheenLevel && e.sheenLevel !== `none` ? `테 ${{ trace: `미세`, low: `약함`, medium: `중간`, high: `강함` }[e.sheenLevel] || e.sheenLevel}${e.sheenColor ? ` (${e.sheenColor})` : ``}` : ``,
+                e.shadingLevel && e.shadingLevel !== `none` ? `농담 ${{ trace: `미세`, low: `약함`, medium: `중간`, high: `강함` }[e.shadingLevel] || e.shadingLevel}` : ``,
+                e.shimmerLevel && e.shimmerLevel !== `none` ? `펄 ${{ trace: `미세`, low: `약함`, medium: `중간`, high: `강함` }[e.shimmerLevel] || e.shimmerLevel}` : ``,
+              ].filter(Boolean).join(` · `) || `미기록`,
+            }),
+            H(X, {
+              k: `흐름·윤활 평가`,
+              children: [
+                e.flowLevel !== `` && e.flowLevel !== null && e.flowLevel !== void 0 ? ({ "-2": `매우 건조`, "-1": `건조`, "0": `보통`, "1": `촉촉`, "2": `매우 촉촉` })[String(e.flowLevel)] : ``,
+                e.lubricationLevel !== `` && e.lubricationLevel !== null && e.lubricationLevel !== void 0 ? `윤활감 ${{ "-2": `매우 낮음`, "-1": `낮음`, "0": `보통`, "1": `높음`, "2": `매우 높음` }[String(e.lubricationLevel)] || e.lubricationLevel}` : ``,
+              ].filter(Boolean).join(` · `) || `미기록`,
+            }),
+            H(X, { k: `흐름 메모`, children: e.flow }),
             H(X, { k: `보유 형태`, children: vr[e.packageType] }),
             H(X, {
               k: `용량`,
@@ -6624,6 +6728,146 @@ function Cr({
     }),
   });
 }
+var INK_EFFECTS = [
+    [`shading`, `농담`],
+    [`multi-shading`, `다색 농담`],
+    [`sheen`, `테(광택)`],
+    [`shimmer`, `펄(쉬머)`],
+    [`color-separation`, `색분리`],
+    [`color-change`, `색변화`],
+  ],
+  INK_LEVELS = [
+    [``, `미기록`],
+    [`none`, `없음`],
+    [`trace`, `미세`],
+    [`low`, `약함`],
+    [`medium`, `중간`],
+    [`high`, `강함`],
+  ],
+  FLOW_LEVELS = [
+    [``, `미기록`],
+    [`-2`, `매우 건조`],
+    [`-1`, `건조`],
+    [`0`, `보통`],
+    [`1`, `촉촉`],
+    [`2`, `매우 촉촉`],
+  ];
+function inkEffects(ink = {}) {
+  let hasStructuredEffects = Array.isArray(ink.effects),
+    effects = hasStructuredEffects ? ink.effects.slice() : [],
+    legacy = String(ink.effect || ``).toLowerCase();
+  if (!hasStructuredEffects) {
+    if (/multi[\s-]?shading|다색/.test(legacy)) effects.push(`multi-shading`);
+    else if (/shading|농담/.test(legacy)) effects.push(`shading`);
+    if (/sheen|테|광택/.test(legacy)) effects.push(`sheen`);
+    if (/shimmer|glitter|펄|쉬머|글리터/.test(legacy)) effects.push(`shimmer`);
+    if (/color[\s-]?separation|색분리|색 분리/.test(legacy)) effects.push(`color-separation`);
+    if (/color[\s-]?change|색변화|색 변화/.test(legacy)) effects.push(`color-change`);
+  }
+  if (ink.sheenLevel && ink.sheenLevel !== `none`) effects.push(`sheen`);
+  if (ink.shadingLevel && ink.shadingLevel !== `none`) effects.push(`shading`);
+  if (ink.shimmerLevel && ink.shimmerLevel !== `none`) effects.push(`shimmer`);
+  return [...new Set(effects.filter((effect) => INK_EFFECTS.some(([key]) => key === effect)))];
+}
+function inkEffectLabels(ink = {}) {
+  let labels = Object.fromEntries(INK_EFFECTS);
+  return inkEffects(ink).map((effect) => labels[effect]).join(` · `) || `미기록`;
+}
+function legacyInkEffect(effects = []) {
+  if (!effects.length) return `Standard`;
+  return effects
+    .map((effect) => ({
+      shading: `Shading`,
+      "multi-shading": `Multi-shading`,
+      sheen: `Sheen`,
+      shimmer: `Shimmer`,
+      "color-separation": `Color separation`,
+      "color-change": `Color change`,
+    })[effect])
+    .filter(Boolean)
+    .join(` + `) || `Standard`;
+}
+function parseInkEffectsCell(value) {
+  let raw = String(value ?? ``).trim();
+  if (!raw || /^(standard|none|없음|미기록)$/i.test(raw)) return [];
+  let normalize = (text) => String(text).trim().toLowerCase().replace(/[\s_]+/g, `-`),
+    aliases = new Map();
+  for (let [key, label] of INK_EFFECTS) {
+    aliases.set(normalize(key), key);
+    aliases.set(normalize(label), key);
+  }
+  for (let [alias, key] of Object.entries({ glitter: `shimmer`, pearl: `shimmer`, "테": `sheen`, "광택": `sheen`, "펄": `shimmer`, "쉬머": `shimmer`, "농담": `shading`, "다색-농담": `multi-shading`, "색분리": `color-separation`, "색변화": `color-change` }))
+    aliases.set(normalize(alias), key);
+  let effects = [];
+  for (let token of raw.split(/\s*(?:\||,|;|\+)\s*/)) {
+    if (!token) continue;
+    let key = aliases.get(normalize(token));
+    if (!key) return null;
+    effects.push(key);
+  }
+  return [...new Set(effects)];
+}
+function InkPropertyEditor({ value, onChange }) {
+  let effects = inkEffects(value),
+    updateEffect = (key, checked) => {
+      let next = checked
+        ? [...new Set([...effects, key])]
+        : effects.filter((item) => item !== key),
+        changes = { effects: next };
+      if (!checked && key === `sheen`) changes.sheenLevel = ``;
+      if (!checked && key === `shading`) changes.shadingLevel = ``;
+      if (!checked && key === `shimmer`) changes.shimmerLevel = ``;
+      onChange(changes);
+    },
+    updateLevel = (field, key, nextValue) => {
+      let next = effects.slice();
+      if (nextValue && nextValue !== `none`) next = [...new Set([...next, key])];
+      else next = next.filter((item) => item !== key);
+      onChange({ [field]: nextValue, effects: next });
+    };
+  return H(`div`, {
+    class: `stack`,
+    children: [
+      H(`fieldset`, {
+        class: `field`,
+        children: [
+          H(`legend`, { class: `flabel`, children: `잉크 효과 (복수 선택)` }),
+          H(`p`, { class: `hint`, children: `기존의 대표 효과도 자동으로 선택돼요. 기록이 없으면 비워 두세요.` }),
+          H(`div`, {
+            style: { display: `grid`, gridTemplateColumns: `repeat(auto-fit, minmax(120px, 1fr))`, gap: `8px` },
+            children: INK_EFFECTS.map(([key, label]) => H(`label`, {
+              class: `chip`,
+              children: [
+                H(`input`, {
+                  type: `checkbox`,
+                  checked: effects.includes(key),
+                  onChange: (event) => updateEffect(key, event.target.checked),
+                }),
+                ` ${label}`,
+              ],
+            }, key)),
+          }),
+        ],
+      }),
+      H(`div`, {
+        class: `row2`,
+        children: [
+          H(K, { label: `테 강도`, children: H(q, { name: `sheenLevel`, value: value.sheenLevel || ``, onChange: (next) => updateLevel(`sheenLevel`, `sheen`, next), options: INK_LEVELS }) }),
+          H(K, { label: `테 색`, children: H(`input`, { class: `input`, name: `sheenColor`, value: value.sheenColor || ``, onInput: (event) => onChange({ sheenColor: event.target.value }), placeholder: `예: 녹색, 적동색` }) }),
+          H(K, { label: `농담 강도`, children: H(q, { name: `shadingLevel`, value: value.shadingLevel || ``, onChange: (next) => updateLevel(`shadingLevel`, `shading`, next), options: INK_LEVELS }) }),
+          H(K, { label: `펄 강도`, children: H(q, { name: `shimmerLevel`, value: value.shimmerLevel || ``, onChange: (next) => updateLevel(`shimmerLevel`, `shimmer`, next), options: INK_LEVELS }) }),
+        ],
+      }),
+      H(`div`, {
+        class: `row2`,
+        children: [
+          H(K, { label: `잉크 흐름`, hint: `직접 시필이나 출처를 확인한 정보로 입력해요.`, children: H(q, { name: `flowLevel`, value: value.flowLevel == null ? `` : String(value.flowLevel), onChange: (next) => onChange({ flowLevel: next }), options: FLOW_LEVELS }) }),
+          H(K, { label: `윤활감`, children: H(q, { name: `lubricationLevel`, value: value.lubricationLevel == null ? `` : String(value.lubricationLevel), onChange: (next) => onChange({ lubricationLevel: next }), options: [[``, `미기록`], [`-2`, `매우 낮음`], [`-1`, `낮음`], [`0`, `보통`], [`1`, `높음`], [`2`, `매우 높음`]] }) }),
+        ],
+      }),
+    ],
+  });
+}
 var wr = {
   brand: ``,
   name: ``,
@@ -6633,6 +6877,13 @@ var wr = {
   colorSource: ``,
   colorAnalysis: null,
   effect: `Standard`,
+  effects: [],
+  sheenLevel: ``,
+  sheenColor: ``,
+  shadingLevel: ``,
+  shimmerLevel: ``,
+  flowLevel: ``,
+  lubricationLevel: ``,
   family: ``,
   flow: ``,
   packageType: `unknown`,
@@ -6768,6 +7019,13 @@ function Tr({ kind: e, onClose: t, prefill: n }) {
           hue: e.hue || wr.hue,
           ...(Cn(e.colorHex) ? { colorHex: e.colorHex.toLowerCase(), colorSource: `catalog` } : {}),
           effect: e.effect || `Standard`,
+          effects: inkEffects(e),
+          sheenLevel: e.sheenLevel || ``,
+          sheenColor: e.sheenColor || ``,
+          shadingLevel: e.shadingLevel || ``,
+          shimmerLevel: e.shimmerLevel || ``,
+          flowLevel: e.flowLevel == null ? `` : String(e.flowLevel),
+          lubricationLevel: e.lubricationLevel == null ? `` : String(e.lubricationLevel),
           packageType: `bottle`,
           capacityMl: e.capacityMl || ``,
         });
@@ -6808,7 +7066,14 @@ function Tr({ kind: e, onClose: t, prefill: n }) {
       family: m.family.trim() || `직접 입력`,
       hue: m.hue,
       ...(colorHex ? { colorHex: colorHex.toLowerCase(), colorSource: m.colorSource || `manual`, ...(m.colorAnalysis ? { colorAnalysis: m.colorAnalysis } : {}) } : {}),
-      effect: m.effect,
+      effect: legacyInkEffect(inkEffects(m)),
+      effects: inkEffects(m),
+      sheenLevel: m.sheenLevel || ``,
+      sheenColor: m.sheenColor.trim(),
+      shadingLevel: m.shadingLevel || ``,
+      shimmerLevel: m.shimmerLevel || ``,
+      flowLevel: m.flowLevel === `` ? null : Number(m.flowLevel),
+      lubricationLevel: m.lubricationLevel === `` ? null : Number(m.lubricationLevel),
       flow: m.flow.trim(),
       packageType: m.packageType,
       capacityMl: i,
@@ -7053,16 +7318,20 @@ function Tr({ kind: e, onClose: t, prefill: n }) {
                             options: un,
                           }),
                         }),
-                        H(K, {
-                          label: `특성`,
-                          children: H(q, {
-                            name: `effect`,
-                            value: m.effect,
-                            onChange: g(`effect`),
-                            options: dn,
-                          }),
-                        }),
                       ],
+                    }),
+                    H(InkPropertyEditor, {
+                      value: m,
+                      onChange: (changes) => h((current) => ({ ...current, ...changes })),
+                    }),
+                    H(K, {
+                      label: `흐름 메모 (선택)`,
+                      hint: `상세한 설명을 남기는 칸이에요. 추천 점수에는 위의 구조화된 흐름 값이 사용돼요.`,
+                      children: H(`input`, {
+                        class: `input`, name: `flow`, value: m.flow,
+                        onInput: (event) => g(`flow`)(event.target.value),
+                        placeholder: `예: 촉촉하게 흐름`,
+                      }),
                     }),
                     H(`div`, {
                       class: `field`,
@@ -7800,6 +8069,13 @@ function Gr({ ink: e, onClose: t }) {
       colorSource: e.colorSource || ``,
       colorAnalysis: e.colorAnalysis || null,
       effect: e.effect || `Standard`,
+      effects: inkEffects(e),
+      sheenLevel: e.sheenLevel || ``,
+      sheenColor: e.sheenColor || ``,
+      shadingLevel: e.shadingLevel || ``,
+      shimmerLevel: e.shimmerLevel || ``,
+      flowLevel: e.flowLevel == null ? `` : String(e.flowLevel),
+      lubricationLevel: e.lubricationLevel == null ? `` : String(e.lubricationLevel),
       flow: e.flow || ``,
       packageType: e.packageType || `unknown`,
       capacityMl: e.capacityMl ?? ``,
@@ -7918,7 +8194,14 @@ function Gr({ ink: e, onClose: t }) {
       colorHex: l ? l.toLowerCase() : void 0,
       colorSource: l ? a.colorSource || `manual` : void 0,
       colorAnalysis: l ? a.colorAnalysis || void 0 : void 0,
-      effect: a.effect,
+      effect: legacyInkEffect(inkEffects(a)),
+      effects: inkEffects(a),
+      sheenLevel: a.sheenLevel || ``,
+      sheenColor: a.sheenColor.trim(),
+      shadingLevel: a.shadingLevel || ``,
+      shimmerLevel: a.shimmerLevel || ``,
+      flowLevel: a.flowLevel === `` ? null : Number(a.flowLevel),
+      lubricationLevel: a.lubricationLevel === `` ? null : Number(a.lubricationLevel),
       flow: a.flow.trim(),
       packageType: a.packageType,
       capacityMl: u,
@@ -8222,17 +8505,13 @@ function Gr({ ink: e, onClose: t }) {
           ],
         }),
         H(vn, { value: a.family, onChange: p(`family`), families: m }),
-        H(K, {
-          label: `특성`,
-          children: H(q, {
-            name: `effect`,
-            value: a.effect,
-            onChange: p(`effect`),
-            options: dn,
-          }),
+        H(InkPropertyEditor, {
+          value: a,
+          onChange: (changes) => o((current) => ({ ...current, ...changes })),
         }),
         H(K, {
-          label: `흐름 메모`,
+          label: `흐름 메모 (선택)`,
+          hint: `설명용 메모예요. 추천 점수에는 구조화된 흐름 값이 사용돼요.`,
           children: H(`input`, {
             class: `input`,
             name: `flow`,
@@ -10141,18 +10420,82 @@ function inkRecommendationTraits(ink, match) {
   let traits = [],
     hue = String(ink.hue || ``).trim(),
     family = String(ink.family || ``).trim(),
-    effect = String(ink.effect || ``).trim(),
-    flow = String(ink.flow || ``).trim(),
+    effect = inkEffectLabels(ink),
+    flow = ink.flowLevel !== `` && ink.flowLevel !== null && ink.flowLevel !== void 0
+      ? ({ "-2": `매우 건조`, "-1": `건조`, "0": `보통`, "1": `촉촉`, "2": `매우 촉촉` })[String(ink.flowLevel)] || ``
+      : String(ink.flow || ``).trim(),
     why = match?.why || [],
     warnings = match?.warnings || [];
   if (hue && !/미확인|미분류/.test(hue)) traits.push(`색 ${hue}`);
   else if (family && !/미확인|미분류/.test(family)) traits.push(`색 계열 ${family}`);
-  if (effect && !/^(standard|미확인|기본)$/i.test(effect)) traits.push(effect);
+  if (effect !== `미기록`) traits.push(effect);
   if (flow && !/^(미확인|unknown|없음)$/i.test(flow)) traits.push(`흐름 ${flow.slice(0, 28)}`);
+  if (ink.lubricationLevel !== `` && ink.lubricationLevel !== null && ink.lubricationLevel !== void 0) {
+    let lubrication = ({ "-2": `매우 낮음`, "-1": `낮음`, "0": `보통`, "1": `높음`, "2": `매우 높음` })[String(ink.lubricationLevel)];
+    lubrication && traits.push(`윤활감 ${lubrication}`);
+  }
   if (why.some((item) => /농담\(shading\)|농담 관찰/.test(item))) traits.push(`농담 관찰`);
   if (why.some((item) => /광택\(sheen\)|테 관찰/.test(item))) traits.push(`테 관찰`);
   if (warnings.some((item) => /잉크 공급·흐름 데이터 미확인|흐름 기록은 있으나/.test(item)) && !traits.some((item) => item.startsWith(`흐름 `))) traits.push(`흐름 미확인`);
   return [...new Set(traits)].slice(0, 4);
+}
+function RecommendationScoreDetails({ match }) {
+  let scoreRows = (match?.scoreBreakdown || []).filter((row) => row.key === `base` || Math.abs(Number(row.points) || 0) >= 0.05),
+    certaintyRows = match?.certaintyBreakdown || [],
+    adjustments = [
+      match?.diversityAdj ? { label: `색상·구성 보정`, points: match.diversityAdj } : null,
+      match?.companionFit ? { label: `전용 잉크 관계`, points: match.companionFit.bonus } : null,
+    ].filter(Boolean),
+    pointText = (points) => {
+      let number = Number(points) || 0,
+        text = number.toFixed(1).replace(/\.0$/, ``);
+      return number > 0 ? `+${text}` : text;
+    };
+  if (!scoreRows.length && !certaintyRows.length && !adjustments.length && !match?.tryNextBonus) return null;
+  return H(`details`, {
+    class: `recommendation-score-details`,
+    onClick: (event) => event.stopPropagation(),
+    children: [
+      H(`summary`, { children: `점수 세부 내역` }),
+      scoreRows.length > 0 && H(`div`, {
+        class: `stack`,
+        children: [
+          H(`b`, { children: `적합도 점수 구성` }),
+          H(`ul`, {
+            class: `plain-list`,
+            children: scoreRows.map((row) => H(`li`, {
+              class: `list-row`,
+              children: [H(`span`, { children: row.label }), H(`b`, { children: `${pointText(row.points)}점` })],
+            }, row.key)),
+          }),
+          adjustments.length > 0 && H(`ul`, {
+            class: `plain-list`,
+            children: adjustments.map((row) => H(`li`, {
+              class: `list-row`,
+              children: [H(`span`, { children: row.label }), H(`b`, { children: `${pointText(row.points)}점` })],
+            }, row.label)),
+          }),
+          match.tryNextBonus > 0 && H(`p`, { class: `hint`, children: `다음 시필 보너스 +${match.tryNextBonus}점은 미시필 조합 탐색용이며 적합도 점수에는 포함되지 않아요.` }),
+          match.scoreWasCapped && H(`p`, { class: `hint`, children: `계산값은 앱의 8~95점 범위로 제한했어요.` }),
+        ],
+      }),
+      certaintyRows.length > 0 && H(`div`, {
+        class: `stack`,
+        children: [
+          H(`b`, { children: `근거 수준 구성` }),
+          H(`ul`, {
+            class: `plain-list`,
+            children: certaintyRows.map((row, index) => H(`li`, {
+              class: `list-row`,
+              children: [H(`span`, { children: row.label }), H(`b`, { children: `+${Math.round(row.points)}` })],
+            }, `${row.label}-${index}`)),
+          }),
+          H(`p`, { class: `hint`, children: `근거 수준 ${match.certainty}점은 자료 출처와 기록량을 합산한 내부 지표예요. 실제 추천이 맞을 확률이나 정확도는 뜻하지 않아요.` }),
+          match.certaintyWasCapped && H(`p`, { class: `hint`, children: `근거 수준은 앱의 최대 90점으로 제한했어요.` }),
+        ],
+      }),
+    ],
+  });
 }
 function mi() {
   let { c: e, toast: t, nav: n } = U(),
@@ -10408,7 +10751,7 @@ function mi() {
               "data-rank": n + 1,
               "data-item": e.item.id,
               onClick: (t) => {
-                t.target.closest(`button,a`) || A(`detail`, e.item.id, e);
+                t.target.closest(`button,a,details,summary`) || A(`detail`, e.item.id, e);
               },
               children: [
                 b
@@ -10564,6 +10907,7 @@ function mi() {
                         }),
                       ],
                     }),
+                    H(RecommendationScoreDetails, { match: e }),
                     H(pi, { r: e, base: S, isPen: b, curInk: T }),
                     !b && (e.why || []).length > 0 &&
                       H(`ul`, {
@@ -12336,14 +12680,16 @@ function Si() {
       n(`사진 색 재분석 완료 · ${changed}개 변경, ${unchanged}개 유지, ${skipped}개 사진 확인 필요`);
     },
     nearColorReview = B(() => {
-      let colored = e.state.inks.filter((ink) => usableInkColor(ink)),
+      let colored = e.state.inks
+          .map((ink) => ({ ink, hex: usableInkColor(ink) }))
+          .filter((entry) => entry.hex),
         pairs = [],
         duplicatePairs = [];
       for (let first = 0; first < colored.length; first++)
         for (let second = first + 1; second < colored.length; second++) {
-          let delta = ColorDeltaE00(usableInkColor(colored[first]), usableInkColor(colored[second]));
+          let delta = ColorDeltaE00(colored[first].hex, colored[second].hex);
           if (delta !== null && delta <= 10) {
-            let pair = { first: colored[first], second: colored[second], delta };
+            let pair = { first: colored[first].ink, second: colored[second].ink, delta };
             (pairs.push(pair), delta <= 2 && duplicatePairs.push(pair));
           }
         }
@@ -12356,6 +12702,10 @@ function Si() {
         duplicateIds: new Set(duplicatePairs.flatMap((pair) => [pair.first.id, pair.second.id])),
       };
     }, [e.state.inks]),
+    colorReviewExcluded = B(
+      () => e.state.inks.filter((ink) => Cn(ink.colorHex) && inkColorIssue(ink)),
+      [e.state.inks],
+    ),
     d = B(
       () =>
         e.state.inks.filter((e) => Et(i, [e.brand, e.name, e.family, e.hue]) && (!colorFilter || (colorFilter === `duplicate` ? nearColorReview.duplicateIds.has(e.id) : nearColorReview.ids.has(e.id)))),
@@ -12433,7 +12783,12 @@ function Si() {
           }),
           H(`p`, {
             class: `hint`,
-            children: `ΔE00는 확인 가능한 HEX 색의 지각적 차이를 비교합니다. 2 이하는 거의 중복, 2 초과~10 이하는 유사색 후보예요. 사진에서 추출한 거의 검정인 무채색은 배경 오인 가능성이 있어 제외합니다.`,
+            children: `ΔE00는 확인 가능한 HEX 색의 지각적 차이를 비교합니다. 2 이하는 거의 중복, 2 초과~10 이하는 유사색 후보예요. 사진 표본이 부족하거나 검정·회색 분류와 맞지 않는 거의 검정 HEX는 제외합니다.`,
+          }),
+          colorReviewExcluded.length > 0 && H(`p`, {
+            class: `hint`,
+            role: `status`,
+            children: `색상 근거가 부족하거나 잉크 색 분류와 맞지 않아 유사색 비교에서 제외한 색이 ${colorReviewExcluded.length}개 있어요. 해당 잉크의 사진 색을 다시 찾거나 HEX·색 분류를 확인해 주세요.`,
           }),
           photoColorCandidates.length > 0 && H(`div`, {
             class: `color-actions stack`,
@@ -12509,9 +12864,11 @@ function Si() {
                       children: [
                         H(`span`, { class: `dot`, style: { background: pair.first.colorHex }, "aria-hidden": `true` }),
                         H(`button`, { class: `link-btn`, type: `button`, title: `잉크 상세 보기`, onClick: (event) => { event.stopPropagation(); s({ t: `detail`, id: pair.first.id }); }, children: `${pair.first.brand} ${pair.first.name}` }),
+                        H(`small`, { class: `muted color-source-label`, children: inkColorSourceLabel(pair.first) }),
                         H(`span`, { class: `muted`, children: ` ↔ ` }),
                         H(`span`, { class: `dot`, style: { background: pair.second.colorHex }, "aria-hidden": `true` }),
                         H(`button`, { class: `link-btn`, type: `button`, title: `잉크 상세 보기`, onClick: (event) => { event.stopPropagation(); s({ t: `detail`, id: pair.second.id }); }, children: `${pair.second.brand} ${pair.second.name}` }),
+                        H(`small`, { class: `muted color-source-label`, children: inkColorSourceLabel(pair.second) }),
                         H(`small`, { class: `muted`, children: ` · ΔE00 ${pair.delta.toFixed(1)}` }),
                       ],
                     }, `${pair.first.id}-${pair.second.id}`),
@@ -13036,6 +13393,13 @@ function Ni({ pens: e, inks: t, history: n, tests: r, papers: x = [] }) {
         `잔량(mL)`,
         `지금 든 만년필`,
         `메모`,
+        `효과 코드`,
+        `테 강도`,
+        `테 색`,
+        `농담 강도`,
+        `펄 강도`,
+        `흐름 평가`,
+        `윤활감 평가`,
       ],
       rows: t
         .slice()
@@ -13055,6 +13419,13 @@ function Ni({ pens: e, inks: t, history: n, tests: r, papers: x = [] }) {
           Ai(e.remainingMl),
           (s.get(o(e.brand, e.name)) || []).join(` / `),
           e.notes || ``,
+          inkEffects(e).join(`|`),
+          e.sheenLevel || ``,
+          e.sheenColor || ``,
+          e.shadingLevel || ``,
+          e.shimmerLevel || ``,
+          Ai(e.flowLevel),
+          Ai(e.lubricationLevel),
         ]),
     },
     {
@@ -13219,7 +13590,7 @@ function Ui(e) {
 }
 var Wi = {
     pens: [0, 1, 2, 3, 4, 5, 6],
-    inks: [0, 1, 2, 4, 6, 7, 8, 9],
+    inks: [0, 1, 2, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18],
     history: [0, 1, 2, 3, 4, 5, 6],
     tests: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     papers: [0, 1, 2, 3, 4, 5],
@@ -13486,6 +13857,13 @@ var da = {
       colorHex: `색상코드`,
       effect: `특성`,
       flow: `흐름메모`,
+      effects: [`효과 코드`, `잉크 효과`, `효과 목록`],
+      sheenLevel: [`테 강도`, `테강도`],
+      sheenColor: [`테 색`, `테색`],
+      shadingLevel: [`농담 강도`, `농담강도`],
+      shimmerLevel: [`펄 강도`, `쉬머 강도`, `펄강도`],
+      flowLevel: [`흐름 평가`, `흐름 수준`, `구조화 흐름`],
+      lubricationLevel: [`윤활감 평가`, `윤활감 수준`, `윤활감`],
       pkg: `보유형태`,
       cap: `보유용량`,
       rem: `잔량`,
@@ -13558,6 +13936,24 @@ var ga = (e, t, n) => {
     if (t === ``) return null;
     let n = Number(t);
     return Number.isFinite(n) && n >= 0 ? n : NaN;
+  },
+  importInkEffectLevel = (value) => {
+    let raw = Q(value).toLowerCase();
+    if (!raw || raw === `미기록`) return { value: `` };
+    let aliases = { 미세: `trace`, 약함: `low`, 약한: `low`, 중간: `medium`, 보통: `medium`, 강함: `high`, 강한: `high`, 없음: `none`, none: `none`, trace: `trace`, low: `low`, medium: `medium`, high: `high` };
+    return aliases[raw] ? { value: aliases[raw] } : { error: `미기록·없음·미세·약함·중간·강함 중 하나여야 해요` };
+  },
+  importInkSignedLevel = (value, type) => {
+    let raw = Q(value);
+    if (!raw || raw === `미기록`) return { value: null };
+    let aliases = type === `flow`
+      ? { "매우 건조": -2, 건조: -1, 보통: 0, 촉촉: 1, "매우 촉촉": 2 }
+      : { "매우 낮음": -2, 낮음: -1, 보통: 0, 높음: 1, "매우 높음": 2 };
+    if (Object.prototype.hasOwnProperty.call(aliases, raw)) return { value: aliases[raw] };
+    let number = Number(raw);
+    return Number.isInteger(number) && number >= -2 && number <= 2
+      ? { value: number }
+      : { error: `-2~2 정수 또는 표시된 단계로 입력해 주세요` };
   },
   va = (e) => e.inkName && e.inkName !== `—`,
   ya = (e) =>
@@ -13785,13 +14181,55 @@ function Sa(e, t, n = Date.now()) {
                 )
               : (p && (l.capacityMl = e), m && (l.remainingMl = n));
         }
+        let effectsColumn = h.idx.effects !== void 0;
+        if (effectsColumn) {
+          let rawEffects = Q($(h, t, `effects`)),
+            legacyValue = l.effect ?? s?.effect ?? `Standard`,
+            parsedEffects = parseInkEffectsCell(rawEffects || legacyValue);
+          if (parsedEffects === null) {
+            r.warnings.push(`잉크 ${t.n}행: 효과 코드는 shading|sheen|shimmer처럼 인식 가능한 값이어야 해서 효과를 건너뛰었어요`);
+            delete l.effect;
+          } else {
+            l.effects = parsedEffects;
+            l.effect = legacyInkEffect(parsedEffects);
+          }
+        } else if (h.idx.effect !== void 0 && (!s || Q(l.effect) !== Q(s.effect))) {
+          let parsedEffects = parseInkEffectsCell(l.effect || `Standard`);
+          if (parsedEffects === null) {
+            r.warnings.push(`잉크 ${t.n}행: 특성을 읽을 수 없어 특성 변경을 건너뛰었어요`);
+            delete l.effect;
+          } else {
+            l.effects = parsedEffects;
+            l.effect = legacyInkEffect(parsedEffects);
+            if (!parsedEffects.includes(`sheen`)) { l.sheenLevel = ``; l.sheenColor = ``; }
+            if (!parsedEffects.includes(`shading`) && !parsedEffects.includes(`multi-shading`)) l.shadingLevel = ``;
+            if (!parsedEffects.includes(`shimmer`)) l.shimmerLevel = ``;
+          }
+        }
+        for (let [field, type] of [[`sheenLevel`, `effect`], [`shadingLevel`, `effect`], [`shimmerLevel`, `effect`], [`flowLevel`, `flow`], [`lubricationLevel`, `lubrication`]]) {
+          if (h.idx[field] === void 0) continue;
+          let parsed = type === `effect`
+            ? importInkEffectLevel($(h, t, field))
+            : importInkSignedLevel($(h, t, field), type);
+          if (parsed.error) r.warnings.push(`잉크 ${t.n}행: ${CSVFieldNames[field]} 값이 올바르지 않아 기존 값을 유지했어요 (${parsed.error})`);
+          else l[field] = type === `flow` || type === `lubrication` ? parsed.value : parsed.value;
+        }
+        if (h.idx.sheenColor !== void 0) {
+          let sheenColor = Q($(h, t, `sheenColor`));
+          if (sheenColor.length <= 60) l.sheenColor = sheenColor;
+          else r.warnings.push(`잉크 ${t.n}행: 테 색은 60자 이하로 입력해 주세요. 기존 값을 유지했어요`);
+        }
+        if (Array.isArray(l.effects)) {
+          l.effects = inkEffects({ ...s, ...l, effects: l.effects });
+          l.effect = legacyInkEffect(l.effects);
+        }
         if (s) {
           let t = Object.fromEntries(
             Object.entries(l).filter(([e, t]) =>
               t === void 0
                 ? s[e] !== void 0 && s[e] !== ``
                 : (s[e] ??
-                    (e === `capacityMl` || e === `remainingMl` ? null : ``)) !==
+                    ([`capacityMl`, `remainingMl`, `flowLevel`, `lubricationLevel`].includes(e) ? null : ``)) !==
                   t,
             ),
           );
@@ -13811,6 +14249,13 @@ function Sa(e, t, n = Date.now()) {
               family: ``,
               hue: ``,
               effect: `Standard`,
+              effects: [],
+              sheenLevel: ``,
+              sheenColor: ``,
+              shadingLevel: ``,
+              shimmerLevel: ``,
+              flowLevel: null,
+              lubricationLevel: null,
               flow: ``,
               packageType: `unknown`,
               capacityMl: null,
@@ -14761,7 +15206,7 @@ var CSVRequiredFields = {
 }, CSVFieldNames = {
   brand: `브랜드`, name: `이름·모델`, nib: `닙`, state: `현재 상태`, inkBrand: `잉크 브랜드`, inkName: `잉크명`,
   fillDate: `확인 일자`, cleaningIntervalDays: `세척 주기`, lastCleanedDate: `마지막 세척일`, cleaningLog: `세척 이력`, notes: `메모`,
-  family: `색 계열`, hue: `색조`, colorHex: `색상 코드`, effect: `특성`, flow: `흐름`, pkg: `보유 형태`, cap: `보유 용량`, rem: `잔량`,
+  family: `색 계열`, hue: `색조`, colorHex: `색상 코드`, effect: `특성`, effects: `잉크 효과 코드`, sheenLevel: `테 강도`, sheenColor: `테 색`, shadingLevel: `농담 강도`, shimmerLevel: `펄 강도`, flowLevel: `흐름 평가`, lubricationLevel: `윤활감 평가`, flow: `흐름 메모`, pkg: `보유 형태`, cap: `보유 용량`, rem: `잔량`,
   when: `날짜`, type: `기록 유형`, pen: `만년필`, ink: `잉크`, prev: `이전 잉크`, rating: `총평·평가`, note: `메모`,
   date: `날짜`, paper: `종이`, width: `선폭`, smooth: `부드러움`, feather: `번짐`, sheen: `테·광택`, shading: `농담`,
   drySeconds: `건조 시간(초)`, bleedThrough: `뒷면 비침·관통`, waterResistance: `물에 대한 내성`, evidence: `근거`,
@@ -14782,8 +15227,9 @@ function CSVColumnMappingDialog({ draft, state, onClose, onImport }) {
   function applyMapping() {
     if (!valid) return;
     let sourceRows = draft.rows.slice(headerIndex + 1),
-      canonicalHeaders = fields.map((key) => Array.isArray(pa[kind][key]) ? pa[kind][key][0] : pa[kind][key]),
-      sheetRows = [canonicalHeaders, ...sourceRows.map((row) => fields.map((key) => {
+      mappedFields = fields.filter((key) => mapping[key] !== `` && mapping[key] !== void 0),
+      canonicalHeaders = mappedFields.map((key) => Array.isArray(pa[kind][key]) ? pa[kind][key][0] : pa[kind][key]),
+      sheetRows = [canonicalHeaders, ...sourceRows.map((row) => mappedFields.map((key) => {
         let column = mapping[key];
         return column === `` || column === void 0 ? `` : (row[Number(column)] ?? ``);
       }))],
