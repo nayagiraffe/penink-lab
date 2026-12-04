@@ -465,6 +465,46 @@ select.input {
   gap: 5px;
   display: grid;
 }
+.ink-level-slider {
+  min-width: 0;
+  gap: 6px;
+}
+.ink-level-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ink-level-value {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.level-range {
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.ink-level-slider-scale {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.2;
+}
+.ink-level-slider-scale span {
+  text-align: center;
+  white-space: nowrap;
+  letter-spacing: -0.5px;
+}
 .flabel {
   color: var(--ink-2);
   font-size: 12.5px;

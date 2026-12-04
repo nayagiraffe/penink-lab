@@ -6773,6 +6773,40 @@ function inkEffectLabels(ink = {}) {
   let labels = Object.fromEntries(INK_EFFECTS);
   return inkEffects(ink).map((effect) => labels[effect]).join(` · `) || `미기록`;
 }
+function InkEffectLevelSlider({ field, label, value, onChange }) {
+  let currentValue = value || ``,
+    currentIndex = Math.max(0, INK_LEVELS.findIndex(([key]) => key === currentValue)),
+    currentLabel = INK_LEVELS[currentIndex][1];
+  return H(`div`, {
+    class: `field ink-level-slider`,
+    children: [
+      H(`div`, {
+        class: `ink-level-slider-head`,
+        children: [
+          H(`span`, { class: `flabel`, children: label }),
+          H(`output`, { class: `ink-level-value`, children: currentLabel }),
+        ],
+      }),
+      H(`input`, {
+        class: `level-range`,
+        type: `range`,
+        name: field,
+        min: `0`,
+        max: String(INK_LEVELS.length - 1),
+        step: `1`,
+        value: String(currentIndex),
+        "aria-label": label,
+        "aria-valuetext": currentLabel,
+        onInput: (event) => onChange(INK_LEVELS[Number(event.target.value)][0]),
+      }),
+      H(`div`, {
+        class: `ink-level-slider-scale`,
+        "aria-hidden": `true`,
+        children: INK_LEVELS.map(([, text]) => H(`span`, { children: text }, text)),
+      }),
+    ],
+  });
+}
 function legacyInkEffect(effects = []) {
   if (!effects.length) return `Standard`;
   return effects
@@ -6852,10 +6886,10 @@ function InkPropertyEditor({ value, onChange }) {
       H(`div`, {
         class: `row2`,
         children: [
-          H(K, { label: `테 강도`, children: H(q, { name: `sheenLevel`, value: value.sheenLevel || ``, onChange: (next) => updateLevel(`sheenLevel`, `sheen`, next), options: INK_LEVELS }) }),
+          H(InkEffectLevelSlider, { field: `sheenLevel`, label: `테 강도`, value: value.sheenLevel, onChange: (next) => updateLevel(`sheenLevel`, `sheen`, next) }),
           H(K, { label: `테 색`, children: H(`input`, { class: `input`, name: `sheenColor`, value: value.sheenColor || ``, onInput: (event) => onChange({ sheenColor: event.target.value }), placeholder: `예: 녹색, 적동색` }) }),
-          H(K, { label: `농담 강도`, children: H(q, { name: `shadingLevel`, value: value.shadingLevel || ``, onChange: (next) => updateLevel(`shadingLevel`, `shading`, next), options: INK_LEVELS }) }),
-          H(K, { label: `펄 강도`, children: H(q, { name: `shimmerLevel`, value: value.shimmerLevel || ``, onChange: (next) => updateLevel(`shimmerLevel`, `shimmer`, next), options: INK_LEVELS }) }),
+          H(InkEffectLevelSlider, { field: `shadingLevel`, label: `농담 강도`, value: value.shadingLevel, onChange: (next) => updateLevel(`shadingLevel`, `shading`, next) }),
+          H(InkEffectLevelSlider, { field: `shimmerLevel`, label: `펄 강도`, value: value.shimmerLevel, onChange: (next) => updateLevel(`shimmerLevel`, `shimmer`, next) }),
         ],
       }),
       H(`div`, {
@@ -8240,17 +8274,28 @@ function Gr({ ink: e, onClose: t }) {
         H(K, {
           label: `색 이름 (직접 입력하거나 목록에서 고르기)`,
           children: [
+            H(`select`, {
+              class: `input`,
+              name: `huePreset`,
+              "aria-label": `색 이름 목록에서 선택`,
+              value: un.includes(a.hue) ? a.hue : `__custom__`,
+              onChange: (event) => {
+                let selectedHue = event.target.value;
+                selectedHue === `__custom__`
+                  ? un.includes(a.hue) && p(`hue`)(``)
+                  : p(`hue`)(selectedHue);
+              },
+              children: [
+                H(`option`, { value: `__custom__`, children: `목록에서 선택하거나 직접 입력` }),
+                un.map((hue) => H(`option`, { value: hue, children: hue }, hue)),
+              ],
+            }),
             H(`input`, {
               class: `input`,
               name: `hue`,
-              list: `hueNames`,
               value: a.hue,
               onInput: (e) => p(`hue`)(e.target.value),
               placeholder: `예: 블루블랙, 내가 부르는 이름`,
-            }),
-            H(`datalist`, {
-              id: `hueNames`,
-              children: un.map((e) => H(`option`, { value: e }, e)),
             }),
           ],
         }),
@@ -16028,7 +16073,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.136.2`;
+  oo = `1.136.3`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
