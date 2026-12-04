@@ -632,6 +632,24 @@ select.input {
 .bar .input {
   flex: 1;
 }
+.collection-search input[type="search"] {
+  min-width: 0;
+}
+.collection-search .collection-brand-filter {
+  width: 205px;
+  min-width: 145px;
+  flex: 0 1 205px;
+}
+@media (max-width: 520px) {
+  .collection-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .collection-search .collection-brand-filter {
+    width: 100%;
+    min-width: 0;
+  }
+}
 .opts {
   border: 0;
   flex-wrap: wrap;

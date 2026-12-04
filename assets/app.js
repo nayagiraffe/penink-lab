@@ -6827,6 +6827,10 @@ function recordedInkNameOptions(base = [], inks = [], field = `hue`) {
   }
   return values;
 }
+function ownedBrandNames(records = []) {
+  return [...new Set(records.map((record) => String(record.brand || ``).trim()).filter(Boolean))]
+    .sort((first, second) => first.localeCompare(second, `ko`, { numeric: !0, sensitivity: `base` }));
+}
 function InkNameField({ label, field, value, options = [], onChange, placeholder }) {
   let current = String(value ?? ``),
     match = options.find((option) => option.toLocaleLowerCase(`ko`) === current.trim().toLocaleLowerCase(`ko`)),
@@ -9001,6 +9005,7 @@ function Xr({ pen: e, onClose: t }) {
 function Zr() {
   let { c: e, photos: t, nav: i } = U(),
     [a, o] = R(``),
+    [brandFilter, setBrandFilter] = R(``),
     [s, c] = R(null),
     [l, u] = R((i && i.view) || `brand`);
   z(() => {
@@ -9014,10 +9019,13 @@ function Zr() {
         }, 80));
   }, [i]);
   let d = B(() => Wn(e.state.inks), [e.state.inks]),
+    brands = B(() => ownedBrandNames(e.state.pens), [e.state.pens]),
     f = B(
       () =>
-        e.state.pens.filter((e) => Et(a, [e.brand, e.name, e.nib, e.inkName])),
-      [e.state.pens, a],
+        e.state.pens.filter((pen) =>
+          (!brandFilter || String(pen.brand || ``).trim() === brandFilter) &&
+          Et(a, [pen.brand, pen.name, pen.nib, pen.inkName])),
+      [e.state.pens, a, brandFilter],
     ),
     p = B(() => d[l].group(f), [d, l, f]),
     h = (t) => e.state.pens.find((e) => e.id === t);
@@ -9047,16 +9055,29 @@ function Zr() {
         children: [
           H(`h2`, { children: `만년필 컬렉션` }),
           H(`div`, {
-            class: `bar`,
+            class: `bar collection-search`,
             style: { marginTop: `10px` },
-            children: H(`input`, {
-              class: `input`,
-              type: `search`,
-              placeholder: `브랜드·모델·닙 검색`,
-              value: a,
-              onInput: (e) => o(e.target.value),
-              "aria-label": `만년필 검색`,
-            }),
+            children: [
+              H(`input`, {
+                class: `input`,
+                type: `search`,
+                placeholder: `브랜드·모델·닙 검색`,
+                value: a,
+                onInput: (event) => o(event.target.value),
+                "aria-label": `만년필 검색`,
+              }),
+              H(`select`, {
+                class: `input collection-brand-filter`,
+                name: `penBrandFilter`,
+                value: brandFilter,
+                onChange: (event) => setBrandFilter(event.target.value),
+                "aria-label": `보유 만년필 브랜드로 필터`,
+                children: [
+                  H(`option`, { value: ``, children: `전체 보유 브랜드 (${brands.length})` }),
+                  brands.map((brand) => H(`option`, { value: brand, children: brand }, brand)),
+                ],
+              }),
+            ],
           }),
           H(`div`, {
             class: `sort-bar`,
@@ -9085,7 +9106,7 @@ function Zr() {
             children: [
               f.length,
               `자루`,
-              a ? ` 검색됨` : ``,
+              a || brandFilter ? ` 검색됨` : ``,
               ` · 전체 `,
               e.state.pens.length,
               `자루`,
@@ -12720,6 +12741,7 @@ var xi = (e) => {
 function Si() {
   let { c: e, photos: t, toast: n, nav: nav } = U(),
     [i, a] = R(``),
+    [brandFilter, setBrandFilter] = R(``),
     [o, s] = R(null),
     [c, l] = R(`brand`),
     [colorFilter, setColorFilter] = R(``),
@@ -12792,14 +12814,18 @@ function Si() {
       () => e.state.inks.filter((ink) => Cn(ink.colorHex) && inkColorIssue(ink)),
       [e.state.inks],
     ),
+    brands = B(() => ownedBrandNames(e.state.inks), [e.state.inks]),
     d = B(
       () =>
-        e.state.inks.filter((e) => Et(i, [e.brand, e.name, e.family, e.hue]) && (!colorFilter || (colorFilter === `duplicate` ? nearColorReview.duplicateIds.has(e.id) : nearColorReview.ids.has(e.id)))),
-      [e.state.inks, i, colorFilter, nearColorReview],
+        e.state.inks.filter((ink) =>
+          (!brandFilter || String(ink.brand || ``).trim() === brandFilter) &&
+          Et(i, [ink.brand, ink.name, ink.family, ink.hue]) &&
+          (!colorFilter || (colorFilter === `duplicate` ? nearColorReview.duplicateIds.has(ink.id) : nearColorReview.ids.has(ink.id)))),
+      [e.state.inks, i, brandFilter, colorFilter, nearColorReview],
     ),
     activeColorPairs = colorFilter
       ? (colorFilter === `duplicate` ? nearColorReview.duplicatePairs : nearColorReview.pairs)
-          .filter((pair) => !i || Et(i, [pair.first.brand, pair.first.name, pair.second.brand, pair.second.name]))
+          .filter((pair) => (!brandFilter || pair.first.brand === brandFilter || pair.second.brand === brandFilter) && (!i || Et(i, [pair.first.brand, pair.first.name, pair.second.brand, pair.second.name])))
           .slice(0, 30)
       : [],
     f = B(() => u[c].group(d), [u, c, d]),
@@ -12835,16 +12861,29 @@ function Si() {
         children: [
           H(`h2`, { children: `잉크 컬렉션` }),
           H(`div`, {
-            class: `bar`,
+            class: `bar collection-search`,
             style: { marginTop: `10px` },
-            children: H(`input`, {
-              class: `input`,
-              type: `search`,
-              placeholder: `브랜드·잉크명·색 검색`,
-              value: i,
-              onInput: (e) => a(e.target.value),
-              "aria-label": `잉크 검색`,
-            }),
+            children: [
+              H(`input`, {
+                class: `input`,
+                type: `search`,
+                placeholder: `브랜드·잉크명·색 검색`,
+                value: i,
+                onInput: (event) => a(event.target.value),
+                "aria-label": `잉크 검색`,
+              }),
+              H(`select`, {
+                class: `input collection-brand-filter`,
+                name: `inkBrandFilter`,
+                value: brandFilter,
+                onChange: (event) => setBrandFilter(event.target.value),
+                "aria-label": `보유 잉크 브랜드로 필터`,
+                children: [
+                  H(`option`, { value: ``, children: `전체 보유 브랜드 (${brands.length})` }),
+                  brands.map((brand) => H(`option`, { value: brand, children: brand }, brand)),
+                ],
+              }),
+            ],
           }),
           H(`div`, {
             class: `sort-bar`,
@@ -12922,7 +12961,7 @@ function Si() {
             children: [
               colorFilter
                 ? [d.length, `종 표시 · 전체 후보 `, colorFilter === `duplicate` ? nearColorReview.duplicatePairs.length : nearColorReview.pairs.length, `쌍`]
-                : [d.length, `종`, i ? ` 검색됨` : ``, ` · 전체 `, e.state.inks.length, `종`],
+                : [d.length, `종`, i || brandFilter ? ` 검색됨` : ``, ` · 전체 `, e.state.inks.length, `종`],
             ],
           }),
           d.length === 0 &&
@@ -16114,7 +16153,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.136.4`;
+  oo = `1.136.5`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
