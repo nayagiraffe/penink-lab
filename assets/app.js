@@ -6751,6 +6751,14 @@ var INK_EFFECTS = [
     [`0`, `보통`],
     [`1`, `촉촉`],
     [`2`, `매우 촉촉`],
+  ],
+  LUBRICATION_LEVELS = [
+    [``, `미기록`],
+    [`-2`, `매우 낮음`],
+    [`-1`, `낮음`],
+    [`0`, `보통`],
+    [`1`, `높음`],
+    [`2`, `매우 높음`],
   ];
 function inkEffects(ink = {}) {
   let hasStructuredEffects = Array.isArray(ink.effects),
@@ -6773,10 +6781,10 @@ function inkEffectLabels(ink = {}) {
   let labels = Object.fromEntries(INK_EFFECTS);
   return inkEffects(ink).map((effect) => labels[effect]).join(` · `) || `미기록`;
 }
-function InkEffectLevelSlider({ field, label, value, onChange }) {
-  let currentValue = value || ``,
-    currentIndex = Math.max(0, INK_LEVELS.findIndex(([key]) => key === currentValue)),
-    currentLabel = INK_LEVELS[currentIndex][1];
+function InkLevelSlider({ field, label, value, onChange, options = INK_LEVELS }) {
+  let currentValue = value == null ? `` : String(value),
+    currentIndex = Math.max(0, options.findIndex(([key]) => String(key) === currentValue)),
+    currentLabel = options[currentIndex][1];
   return H(`div`, {
     class: `field ink-level-slider`,
     children: [
@@ -6792,17 +6800,69 @@ function InkEffectLevelSlider({ field, label, value, onChange }) {
         type: `range`,
         name: field,
         min: `0`,
-        max: String(INK_LEVELS.length - 1),
+        max: String(options.length - 1),
         step: `1`,
         value: String(currentIndex),
         "aria-label": label,
         "aria-valuetext": currentLabel,
-        onInput: (event) => onChange(INK_LEVELS[Number(event.target.value)][0]),
+        onInput: (event) => onChange(options[Number(event.target.value)][0]),
       }),
       H(`div`, {
         class: `ink-level-slider-scale`,
         "aria-hidden": `true`,
-        children: INK_LEVELS.map(([, text]) => H(`span`, { children: text }, text)),
+        children: options.map(([, text]) => H(`span`, { children: text }, text)),
+      }),
+    ],
+  });
+}
+function recordedInkNameOptions(base = [], inks = [], field = `hue`) {
+  let seen = new Set(),
+    values = [];
+  for (let value of [...base, ...inks.map((ink) => ink[field])]) {
+    let text = String(value ?? ``).trim(), key = text.toLocaleLowerCase(`ko`);
+    if (text && !seen.has(key)) {
+      seen.add(key);
+      values.push(text);
+    }
+  }
+  return values;
+}
+function InkNameField({ label, field, value, options = [], onChange, placeholder }) {
+  let current = String(value ?? ``),
+    match = options.find((option) => option.toLocaleLowerCase(`ko`) === current.trim().toLocaleLowerCase(`ko`)),
+    [customMode, setCustomMode] = R(() => !!current && !match),
+    selected = customMode ? `__custom__` : match || ``;
+  return H(K, {
+    label,
+    children: [
+      H(`select`, {
+        class: `input`,
+        name: `${field}Choice`,
+        value: selected,
+        "aria-label": `${label} 목록에서 선택`,
+        onChange: (event) => {
+          let next = event.target.value;
+          if (next === `__custom__`) {
+            setCustomMode(!0);
+            if (match) onChange(``);
+          } else {
+            setCustomMode(!1);
+            onChange(next);
+          }
+        },
+        children: [
+          H(`option`, { value: ``, children: `목록에서 선택` }),
+          options.map((option) => H(`option`, { value: option, children: option }, option)),
+          H(`option`, { value: `__custom__`, children: `직접 입력…` }),
+        ],
+      }),
+      customMode && H(`input`, {
+        class: `input`,
+        name: field,
+        value: current,
+        onInput: (event) => onChange(event.target.value),
+        placeholder: placeholder || `${label} 직접 입력`,
+        autocomplete: `off`,
       }),
     ],
   });
@@ -6841,7 +6901,7 @@ function parseInkEffectsCell(value) {
   }
   return [...new Set(effects)];
 }
-function InkPropertyEditor({ value, onChange }) {
+function InkPropertyEditor({ value, onChange, sheenOptions = [] }) {
   let effects = inkEffects(value),
     updateEffect = (key, checked) => {
       let next = checked
@@ -6886,17 +6946,17 @@ function InkPropertyEditor({ value, onChange }) {
       H(`div`, {
         class: `row2`,
         children: [
-          H(InkEffectLevelSlider, { field: `sheenLevel`, label: `테 강도`, value: value.sheenLevel, onChange: (next) => updateLevel(`sheenLevel`, `sheen`, next) }),
-          H(K, { label: `테 색`, children: H(`input`, { class: `input`, name: `sheenColor`, value: value.sheenColor || ``, onInput: (event) => onChange({ sheenColor: event.target.value }), placeholder: `예: 녹색, 적동색` }) }),
-          H(InkEffectLevelSlider, { field: `shadingLevel`, label: `농담 강도`, value: value.shadingLevel, onChange: (next) => updateLevel(`shadingLevel`, `shading`, next) }),
-          H(InkEffectLevelSlider, { field: `shimmerLevel`, label: `펄 강도`, value: value.shimmerLevel, onChange: (next) => updateLevel(`shimmerLevel`, `shimmer`, next) }),
+          H(InkLevelSlider, { field: `sheenLevel`, label: `테 강도`, value: value.sheenLevel, onChange: (next) => updateLevel(`sheenLevel`, `sheen`, next) }),
+          H(InkNameField, { label: `테 색`, field: `sheenColor`, value: value.sheenColor, options: sheenOptions, onChange: (next) => onChange({ sheenColor: next }), placeholder: `예: 녹색, 적동색` }),
+          H(InkLevelSlider, { field: `shadingLevel`, label: `농담 강도`, value: value.shadingLevel, onChange: (next) => updateLevel(`shadingLevel`, `shading`, next) }),
+          H(InkLevelSlider, { field: `shimmerLevel`, label: `펄 강도`, value: value.shimmerLevel, onChange: (next) => updateLevel(`shimmerLevel`, `shimmer`, next) }),
         ],
       }),
       H(`div`, {
         class: `row2`,
         children: [
-          H(K, { label: `잉크 흐름`, hint: `직접 시필이나 출처를 확인한 정보로 입력해요.`, children: H(q, { name: `flowLevel`, value: value.flowLevel == null ? `` : String(value.flowLevel), onChange: (next) => onChange({ flowLevel: next }), options: FLOW_LEVELS }) }),
-          H(K, { label: `윤활감`, children: H(q, { name: `lubricationLevel`, value: value.lubricationLevel == null ? `` : String(value.lubricationLevel), onChange: (next) => onChange({ lubricationLevel: next }), options: [[``, `미기록`], [`-2`, `매우 낮음`], [`-1`, `낮음`], [`0`, `보통`], [`1`, `높음`], [`2`, `매우 높음`]] }) }),
+          H(InkLevelSlider, { field: `flowLevel`, label: `잉크 흐름`, value: value.flowLevel, options: FLOW_LEVELS, onChange: (next) => onChange({ flowLevel: next }) }),
+          H(InkLevelSlider, { field: `lubricationLevel`, label: `윤활감`, value: value.lubricationLevel, options: LUBRICATION_LEVELS, onChange: (next) => onChange({ lubricationLevel: next }) }),
         ],
       }),
     ],
@@ -7343,19 +7403,19 @@ function Tr({ kind: e, onClose: t, prefill: n }) {
                     H(`div`, {
                       class: `row2`,
                       children: [
-                        H(K, {
-                          label: `색`,
-                          children: H(q, {
-                            name: `hue`,
-                            value: m.hue,
-                            onChange: g(`hue`),
-                            options: un,
-                          }),
+                        H(InkNameField, {
+                          label: `색 이름`,
+                          field: `hue`,
+                          value: m.hue,
+                          options: recordedInkNameOptions(un, r.state.inks, `hue`),
+                          onChange: g(`hue`),
+                          placeholder: `예: 블루블랙, 내가 부르는 이름`,
                         }),
                       ],
                     }),
                     H(InkPropertyEditor, {
                       value: m,
+                      sheenOptions: recordedInkNameOptions([], r.state.inks, `sheenColor`),
                       onChange: (changes) => h((current) => ({ ...current, ...changes })),
                     }),
                     H(K, {
@@ -8271,33 +8331,13 @@ function Gr({ ink: e, onClose: t }) {
             onInput: (e) => p(`name`)(e.target.value),
           }),
         }),
-        H(K, {
-          label: `색 이름 (직접 입력하거나 목록에서 고르기)`,
-          children: [
-            H(`select`, {
-              class: `input`,
-              name: `huePreset`,
-              "aria-label": `색 이름 목록에서 선택`,
-              value: un.includes(a.hue) ? a.hue : `__custom__`,
-              onChange: (event) => {
-                let selectedHue = event.target.value;
-                selectedHue === `__custom__`
-                  ? un.includes(a.hue) && p(`hue`)(``)
-                  : p(`hue`)(selectedHue);
-              },
-              children: [
-                H(`option`, { value: `__custom__`, children: `목록에서 선택하거나 직접 입력` }),
-                un.map((hue) => H(`option`, { value: hue, children: hue }, hue)),
-              ],
-            }),
-            H(`input`, {
-              class: `input`,
-              name: `hue`,
-              value: a.hue,
-              onInput: (e) => p(`hue`)(e.target.value),
-              placeholder: `예: 블루블랙, 내가 부르는 이름`,
-            }),
-          ],
+        H(InkNameField, {
+          label: `색 이름`,
+          field: `hue`,
+          value: a.hue,
+          options: recordedInkNameOptions(un, n.state.inks, `hue`),
+          onChange: p(`hue`),
+          placeholder: `예: 블루블랙, 내가 부르는 이름`,
         }),
         H(`div`, {
           class: `field`,
@@ -8552,6 +8592,7 @@ function Gr({ ink: e, onClose: t }) {
         H(vn, { value: a.family, onChange: p(`family`), families: m }),
         H(InkPropertyEditor, {
           value: a,
+          sheenOptions: recordedInkNameOptions([], n.state.inks, `sheenColor`),
           onChange: (changes) => o((current) => ({ ...current, ...changes })),
         }),
         H(K, {
@@ -16073,7 +16114,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.136.3`;
+  oo = `1.136.4`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,

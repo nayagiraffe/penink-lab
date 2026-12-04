@@ -2370,7 +2370,15 @@ details summary {
   display: flex;
 }
 .color-actions .chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 34px;
+  min-width: 112px;
+  padding: 6px 12px;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.25;
 }
 .color-crop-preview {
   background: #252525;
