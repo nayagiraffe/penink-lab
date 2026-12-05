@@ -5097,15 +5097,16 @@ var Dn = Object.entries(xn).filter(([e]) => /[가-힣]/.test(e)),
           .padStart(2, `0`),
       )
       .join(``);
-function An(e) {
-  if (!Cn(e)) return ``;
-  let [t, n, r] = On(e),
+function An(hex) {
+  if (!Cn(hex)) return ``;
+  let [t, n, r] = On(hex),
     i = ``,
-    a = 1e9;
-  for (let [e, o] of Dn) {
-    let [s, c, l] = On(o),
-      u = 2 * (t - s) ** 2 + 4 * (n - c) ** 2 + 3 * (r - l) ** 2;
-    u < a && ((a = u), (i = e));
+    a = 1e9,
+    o = Math.max(t, n, r) - Math.min(t, n, r),
+    s = o >= 24 ? Dn.filter(([e]) => !/블랙|그레이/.test(e)) : Dn;
+  for (let [e, t] of s) {
+    let n = ColorDeltaE00(hex, t);
+    n < a && ((a = n), (i = e));
   }
   return i;
 }
@@ -16153,7 +16154,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.136.5`;
+  oo = `1.136.6`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
