@@ -8772,8 +8772,8 @@ function Jr({ test: e, onClose: t }) {
     [a, o] = R(qr(e)),
     s = (e) => (t) => o({ ...a, [e]: t }),
     c = (e) => `${e.brand} · ${e.name}`;
-  async function l(i) {
-    (i.preventDefault(),
+  async function l(event) {
+    (event.preventDefault(),
       await n.patch(`tests`, e.id, {
         ...a,
         paper:
@@ -16102,7 +16102,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.136.7`;
+  oo = `1.136.8`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
