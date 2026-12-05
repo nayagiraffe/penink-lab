@@ -2797,11 +2797,30 @@ details summary {
   .test-metric-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .row.test-observation-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 360px) {
   .test-metric-row {
     grid-template-columns: minmax(0, 1fr);
   }
+  .row.test-observation-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.test-observation-row {
+  align-items: stretch;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.test-observation-row > .field {
+  align-content: start;
+  grid-template-rows: minmax(2.5em, auto) 46px auto;
+  min-width: 0;
+}
+.test-observation-row .input {
+  height: 46px;
+  min-height: 46px;
 }
 .test-monthly-trend {
   margin: 12px 0;

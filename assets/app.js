@@ -6782,7 +6782,7 @@ function inkEffectLabels(ink = {}) {
   let labels = Object.fromEntries(INK_EFFECTS);
   return inkEffects(ink).map((effect) => labels[effect]).join(` · `) || `미기록`;
 }
-function InkLevelSlider({ field, label, value, onChange, options = INK_LEVELS }) {
+function InkLevelSlider({ field, label, value, onChange, options = INK_LEVELS, scaleLabels }) {
   let currentValue = value == null ? `` : String(value),
     currentIndex = Math.max(0, options.findIndex(([key]) => String(key) === currentValue)),
     currentLabel = options[currentIndex][1];
@@ -6810,8 +6810,12 @@ function InkLevelSlider({ field, label, value, onChange, options = INK_LEVELS })
       }),
       H(`div`, {
         class: `ink-level-slider-scale`,
+        style: { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` },
         "aria-hidden": `true`,
-        children: options.map(([, text]) => H(`span`, { children: text }, text)),
+        children: options.map(([, text], index) => {
+          let scaleText = scaleLabels?.[index] ?? text;
+          return H(`span`, { children: scaleText }, `${index}-${scaleText}`);
+        }),
       }),
     ],
   });
@@ -8672,78 +8676,22 @@ function Kr({ f: e, set: t }) {
       H(`div`, {
         class: `row test-metric-row`,
         children: [
-          H(K, {
-            label: `종합 만족도`,
-            children: H(q, {
-              name: `rating`,
-              value: e.rating,
-              onChange: t(`rating`),
-              options: an,
-            }),
-          }),
-          H(K, {
-            label: `잉크 흐름`,
-            children: H(q, {
-              name: `flow`,
-              value: e.flow,
-              onChange: t(`flow`),
-              options: tn,
-            }),
-          }),
-          H(K, {
-            label: `실제 필기선 굵기`,
-            children: H(q, {
-              name: `width`,
-              value: e.width,
-              onChange: t(`width`),
-              options: nn,
-            }),
-          }),
-          H(K, {
-            label: `필기 부드러움`,
-            children: H(q, {
-              name: `smooth`,
-              value: e.smooth,
-              onChange: t(`smooth`),
-              options: rn,
-            }),
-          }),
+          H(InkLevelSlider, { field: `rating`, label: `종합 만족도`, value: e.rating, onChange: t(`rating`), options: an, scaleLabels: [`—`, `1`, `2`, `3`, `4`, `5`] }),
+          H(InkLevelSlider, { field: `flow`, label: `잉크 흐름`, value: e.flow, onChange: t(`flow`), options: tn, scaleLabels: [`—`, `1`, `2`, `3`, `4`, `5`] }),
+          H(InkLevelSlider, { field: `width`, label: `실제 필기선 굵기`, value: e.width, onChange: t(`width`), options: nn, scaleLabels: [`—`, `1`, `2`, `3`, `4`, `5`] }),
+          H(InkLevelSlider, { field: `smooth`, label: `필기 부드러움`, value: e.smooth, onChange: t(`smooth`), options: rn, scaleLabels: [`—`, `1`, `2`, `3`, `4`, `5`] }),
         ],
       }),
       H(`div`, {
         class: `row test-metric-row`,
         children: [
-          H(K, {
-            label: `번짐`,
-            children: H(q, {
-              name: `feather`,
-              value: e.feather,
-              onChange: t(`feather`),
-              options: on,
-            }),
-          }),
-          H(K, {
-            label: `테(광택)`,
-            children: H(q, {
-              name: `sheen`,
-              value: e.sheen,
-              onChange: t(`sheen`),
-              options: sn,
-            }),
-          }),
-          H(K, {
-            label: `농담`,
-            children: H(q, {
-              name: `shading`,
-              value: e.shading,
-              onChange: t(`shading`),
-              options: cn,
-            }),
-          }),
+          H(InkLevelSlider, { field: `feather`, label: `번짐`, value: e.feather, onChange: t(`feather`), options: on, scaleLabels: [`—`, `없음`, `약간`, `많음`] }),
+          H(InkLevelSlider, { field: `sheen`, label: `테(광택)`, value: e.sheen, onChange: t(`sheen`), options: sn, scaleLabels: [`—`, `없음`, `약간`, `뚜렷`] }),
+          H(InkLevelSlider, { field: `shading`, label: `농담`, value: e.shading, onChange: t(`shading`), options: cn, scaleLabels: [`—`, `없음`, `약함`, `중간`, `강함`] }),
         ],
       }),
       H(`div`, {
-        class: `row test-metric-row`,
+        class: `row test-metric-row test-observation-row`,
         children: [
           H(K, { label: `건조 시간 (초)`, hint: `종이·필기 조건에서 직접 잰 값`, children: H(`input`, { class: `input`, type: `number`, min: `0`, max: `600`, step: `1`, inputMode: `numeric`, name: `drySeconds`, value: e.drySeconds, onInput: (event) => t(`drySeconds`)(event.target.value) }) }),
           H(K, { label: `뒷면 비침·관통`, children: H(q, { name: `bleedThrough`, value: e.bleedThrough, onChange: t(`bleedThrough`), options: [[``, `미기록`], [`none`, `없음`], [`showthrough`, `비침만 있음`], [`bleed`, `관통·번짐`] ] }) }),
@@ -16154,7 +16102,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.136.6`;
+  oo = `1.136.7`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
