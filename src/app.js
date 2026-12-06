@@ -920,7 +920,7 @@ async function be(e = `pil2`, t = globalThis.indexedDB) {
   };
 }
 var xe = 1280,
-  Se = 360,
+  Se = 720,
   Ce = 41943040,
   we = (e) =>
     new Promise((t, n) => {
@@ -5623,6 +5623,46 @@ function TestPhotoViewer({ test, onClose }) {
     children: src
       ? H(`img`, { class: `test-photo-full`, src, alt: `시필 사진 확대 보기` })
       : H(`p`, { class: `hint center`, role: failed ? `alert` : `status`, children: failed ? `사진을 불러오지 못했어요.` : `사진을 불러오는 중…` }),
+  });
+}
+function TestPhotoThumbnail({ test, photos, onZoom }) {
+  let [src, setSrc] = R(photos.src(test.photo)),
+    imageButton = ft(null);
+  z(() => {
+    let active = !0,
+      objectUrl = ``,
+      observer;
+    setSrc(photos.src(test.photo));
+    let loadFullPreview = async () => {
+      try {
+        let blob = await photos.fullBlob(test.photo);
+        if (!blob) return;
+        let url = URL.createObjectURL(blob);
+        active ? ((objectUrl = url), setSrc(url)) : URL.revokeObjectURL(url);
+      } catch {}
+    };
+    if (typeof IntersectionObserver === `function` && imageButton.current) {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          loadFullPreview();
+        }
+      }, { rootMargin: `240px` });
+      observer.observe(imageButton.current);
+    } else loadFullPreview();
+    return () => {
+      active = !1;
+      observer?.disconnect();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [test.photo, photos]);
+  return H(`button`, {
+    class: `test-photo test-record-photo`,
+    type: `button`,
+    ref: imageButton,
+    "aria-label": `시필 사진 확대 보기`,
+    onClick: onZoom,
+    children: H(At, { src, alt: `시필 사진 미리보기` }),
   });
 }
 var Jn = [`Standard`, `Sheen`, `Shimmer`, `Shading`],
@@ -12621,15 +12661,11 @@ function bi() {
                     H(`time`, { class: `muted`, dateTime: n.date || ``, children: n.date || `날짜 미기록` }),
                   ],
                 }),
-                t.src(n.photo) &&
-                  H(`button`, {
-                    class: `test-photo test-record-photo`,
-                    type: `button`,
-                    "data-testphoto": n.id,
-                    "aria-label": `시필 사진 확대 보기`,
-                    onClick: () => a({ k: `zoom`, r: n }),
-                    children: H(At, { src: t.src(n.photo), alt: `시필 사진` }),
-                  }),
+                t.src(n.photo) && H(TestPhotoThumbnail, {
+                  test: n,
+                  photos: t,
+                  onZoom: () => a({ k: `zoom`, r: n }),
+                }),
                 paperName(n) && H(`span`, { class: `test-record-paper`, children: paperName(n) }),
                 H(`div`, {
                   class: `test-record-metrics`,
@@ -16142,7 +16178,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.136.9`;
+  oo = `1.136.10`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
