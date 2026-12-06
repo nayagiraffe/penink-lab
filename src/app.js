@@ -2735,7 +2735,11 @@ function jt(e, t = {}) {
     }
     function u(e) {
       try {
-        return f([e.color, e.bodyColor, e.name].filter(Boolean).join(` `));
+        let recorded = f([
+          e.bodyColor,
+          Cn(e.bodyColorHex) ? An(e.bodyColorHex) : ``,
+        ].filter(Boolean).join(` `));
+        return recorded || f([e.color, e.name].filter(Boolean).join(` `));
       } catch {
         return ``;
       }
@@ -5149,7 +5153,7 @@ function inkColorSourceLabel(ink = {}) {
 function hasUntrustedInkColor(ink) {
   return !!inkColorIssue(ink);
 }
-function jn(e, t, n) {
+function jn(e, t, n, { includeDarkNeutral = !1 } = {}) {
   let r = new Map();
   for (let i = 0; i < n; i++)
     for (let a = 0; a < t; a++) {
@@ -5161,7 +5165,7 @@ function jn(e, t, n) {
         u = Math.max(s, c, l),
         d = Math.min(s, c, l),
         ifDarkNeutral = u < 48 && u - d < 18;
-      if (ifDarkNeutral) continue;
+      if (ifDarkNeutral && !includeDarkNeutral) continue;
       let f = u / 255,
         p = u ? (u - d) / u : 0;
       if (f > 0.88 && p < 0.15) continue;
@@ -5186,7 +5190,7 @@ function jn(e, t, n) {
       }
     : null;
 }
-async function Mn(e, crop = { col: 1, row: 1 }) {
+async function Mn(e, crop = { col: 1, row: 1 }, options = {}) {
   try {
     let bitmap = await createImageBitmap(e, { imageOrientation: `from-image` }),
       sourceWidth = bitmap.width / 3,
@@ -5210,7 +5214,7 @@ async function Mn(e, crop = { col: 1, row: 1 }) {
         height,
       ),
       bitmap.close && bitmap.close(),
-      jn(context.getImageData(0, 0, width, height).data, width, height)
+      jn(context.getImageData(0, 0, width, height).data, width, height, options)
     );
   } catch {
     return null;
@@ -5242,6 +5246,22 @@ async function autoInkPhotoColor(photo, ink) {
   let best = candidates[0];
   if (!best || (hasTarget && best.delta > 38)) return null;
   return { ...best, candidateCount: candidates.length, targetHex: hasTarget ? target : `` };
+}
+async function autoPenPhotoColor(photo) {
+  let candidates = [];
+  for (let row = 0; row < 3; row++)
+    for (let col = 0; col < 3; col++) {
+      let result = await Mn(photo, { col, row }, { includeDarkNeutral: !0 });
+      if (!result || result.samples < 40 || result.dominantShare < 0.12) continue;
+      let [red, green, blue] = On(result.hex),
+        chroma = (Math.max(red, green, blue) - Math.min(red, green, blue)) / Math.max(red, green, blue, 1),
+        centerBias = 1.15 - Math.hypot(col - 1, row - 1) * 0.12,
+        score = result.samples * result.dominantShare * centerBias * (1 + chroma * 0.2);
+      candidates.push({ ...result, col, row, score });
+    }
+  candidates.sort((first, second) => second.score - first.score);
+  let best = candidates[0];
+  return best ? { ...best, candidateCount: candidates.length } : null;
 }
 var Nn = new Intl.Collator(`ko`, { numeric: !0, sensitivity: `base` }),
   Y = (e) => !!(e.inkName && e.inkName !== `—`),
@@ -5392,7 +5412,7 @@ function Kn(e, t) {
   return `https://www.google.com/search?tbm=isch&q=` + encodeURIComponent(n);
 }
 function qn({ kind: e, rec: t, onClose: n }) {
-  let { c: r, photos: i, toast: a } = U(),
+  let { c: r, photos: i, toast: notify } = U(),
     [o, s] = R({
       t: `사진은 이 기기에만 저장돼요. 보관할 때 크기를 줄여요. 전체 백업(.zip)에는 사진도 함께 들어가요.`,
       bad: !1,
@@ -5419,13 +5439,36 @@ function qn({ kind: e, rec: t, onClose: n }) {
       (l(!0), s({ t: `사진을 줄이는 중…`, bad: !1 }));
       try {
         let a = await i.add(o);
-        (await r.setPhoto(e, t.id, a, await h(o)), n());
+        let colorData = await h(o);
+        (await r.setPhoto(e, t.id, a, colorData),
+          e === `pens` && colorData.bodyColorHex && notify(`사진을 저장하고 몸통 대표색 ${colorData.bodyColor}을 기록했어요. 확인 후 필요하면 수정해 주세요.`),
+          n());
       } catch (e) {
         (l(!1), s({ t: e.message, bad: !0 }));
       }
     }
   }
-  async function h(n) {
+  async function h(n, force = !1) {
+    if (e === `pens`) {
+      if (t.bodyColorSource === `manual` && !force) return {};
+      let result = await autoPenPhotoColor(n);
+      return result
+        ? {
+            bodyColor: An(result.hex),
+            bodyColorHex: result.hex,
+            bodyColorSource: `auto`,
+            bodyColorAnalysis: {
+              method: `photo-grid-dominant-v1`,
+              col: result.col,
+              row: result.row,
+              samples: result.samples,
+              dominantShare: result.dominantShare,
+              candidateCount: result.candidateCount,
+              analyzedAt: new Date().toISOString(),
+            },
+          }
+        : {};
+    }
     if (e !== `inks` || t.colorSource === `manual`) return {};
     let r = await autoInkPhotoColor(n, t);
     return r
@@ -5454,12 +5497,14 @@ function qn({ kind: e, rec: t, onClose: n }) {
       (l(!0), s({ t: `사진을 받아 오는 중…`, bad: !1 }));
       try {
         let a = await i.addFromUrl(o);
+        let colorData = e !== `tests` ? await h(await i.fullBlob(a)) : {};
         (await r.setPhoto(
           e,
           t.id,
           a,
-          e === `inks` ? await h(await i.fullBlob(a)) : {},
+          colorData,
         ),
+          e === `pens` && colorData.bodyColorHex && notify(`사진을 저장하고 몸통 대표색 ${colorData.bodyColor}을 기록했어요. 확인 후 필요하면 수정해 주세요.`),
           n());
       } catch (e) {
         (l(!1), s({ t: e.message, bad: !0 }));
@@ -5469,6 +5514,24 @@ function qn({ kind: e, rec: t, onClose: n }) {
   async function _() {
     window.confirm(`이 사진을 지울까요?`) &&
       (await r.setPhoto(e, t.id, ``), n());
+  }
+  async function extractPenColor() {
+    if (e !== `pens` || !t.photo || c) return;
+    (l(!0), s({ t: `사진에서 몸통 대표색을 찾고 있어요…`, bad: !1 }));
+    try {
+      let blob = await i.fullBlob(t.photo),
+        colorData = blob ? await h(blob, !0) : {};
+      if (!colorData.bodyColorHex) {
+        s({ t: `몸통 색을 찾지 못했어요. 밝은 배경에서 몸통이 잘 보이는 사진을 올려 보세요.`, bad: !0 });
+        return;
+      }
+      await r.setPhoto(e, t.id, t.photo, colorData);
+      s({ t: `몸통 대표색 ${colorData.bodyColor} · ${colorData.bodyColorHex}을 적용했어요. 사진에 따라 다를 수 있으니 만년필 정보에서 확인해 주세요.`, bad: !1 });
+    } catch (error) {
+      s({ t: error.message || `색을 추출하지 못했어요.`, bad: !0 });
+    } finally {
+      l(!1);
+    }
   }
   return H(W, {
     title: t.brand
@@ -5566,6 +5629,13 @@ function qn({ kind: e, rec: t, onClose: n }) {
               onClick: _,
               children: `🗑 사진 지우기`,
             }),
+          e === `pens` && t.photo && H(`button`, {
+            class: `btn outline`,
+            type: `button`,
+            disabled: c,
+            onClick: extractPenColor,
+            children: c ? `몸통 색 분석 중…` : `사진에서 몸통 색 다시 추출`,
+          }),
         ],
       }),
       e !== `tests` &&
@@ -6217,6 +6287,17 @@ function xr({ pen: e, onClose: t, onSwap: n, onEdit: r, onPhoto: i }) {
             H(X, { k: `마지막 세척`, children: e.lastCleanedDate || `기록 없음` }),
             H(X, { k: `세척 알림 주기`, children: `${e.cleaningIntervalDays || (u && /shimmer/i.test(u.effect || ``) ? 14 : 60)}일` }),
             H(X, { k: `피드 흐름`, children: _r[String(e.feedWetness)] }),
+            H(X, {
+              k: `외관 색`,
+              children: e.bodyColor
+                ? [
+                    Cn(e.bodyColorHex) && H(`span`, { class: `dot`, style: { background: e.bodyColorHex }, "aria-hidden": `true` }),
+                    ` ${e.bodyColor}`,
+                    Cn(e.bodyColorHex) ? ` · ${e.bodyColorHex}` : ``,
+                    e.bodyColorSource === `auto` ? ` · 사진 추출` : ``,
+                  ]
+                : `미기록`,
+            }),
             H(X, {
               k: `메모`,
               children:
@@ -8199,6 +8280,9 @@ function Wr({ pen: e, onClose: t }) {
       brand: e.brand || ``,
       name: e.name || ``,
       nib: e.nib || `F`,
+      bodyColor: e.bodyColor || (Cn(e.bodyColorHex) ? An(e.bodyColorHex) : ``),
+      bodyColorHex: Cn(e.bodyColorHex) ? e.bodyColorHex.toLowerCase() : ``,
+      bodyColorSource: e.bodyColorSource || ``,
       notes: e.notes || ``,
       feedWetness:
         e.feedWetness === void 0 || e.feedWetness === null
@@ -8217,10 +8301,16 @@ function Wr({ pen: e, onClose: t }) {
     if (i.cleaningIntervalDays !== `` && (!Number.isInteger(Number(i.cleaningIntervalDays)) || Number(i.cleaningIntervalDays) < 1 || Number(i.cleaningIntervalDays) > 365)) return s(`세척 주기는 1~365일 정수로 입력해 주세요.`);
     if (n.state.pens.some((t) => t.id !== e.id && Hr(t, { brand: o, name: c })))
       return s(`같은 이름의 만년필이 이미 있어요.`);
+    let bodyColorHex = i.bodyColorHex.trim();
+    if (bodyColorHex && !Cn(bodyColorHex)) return s(`외관 색 코드는 #aa2233 형식으로 입력해 주세요.`);
     (await n.patch(`pens`, e.id, {
       brand: o,
       name: c,
       nib: i.nib,
+      bodyColor: i.bodyColor.trim(),
+      bodyColorHex: bodyColorHex ? bodyColorHex.toLowerCase() : ``,
+      bodyColorSource: i.bodyColorSource || (i.bodyColor.trim() ? `manual` : ``),
+      bodyColorAnalysis: i.bodyColorSource === `auto` ? e.bodyColorAnalysis || null : null,
       notes: i.notes.trim(),
       feedWetness: i.feedWetness === `` ? void 0 : Number(i.feedWetness),
       cleaningIntervalDays: i.cleaningIntervalDays === `` ? null : Number(i.cleaningIntervalDays),
@@ -8261,6 +8351,36 @@ function Wr({ pen: e, onClose: t }) {
             value: i.nib,
             onChange: c(`nib`),
             options: ln,
+          }),
+        }),
+        H(K, {
+          label: `외관 색 이름`,
+          hint: `사진에서 자동 추출한 대표 색이에요. 투명·마블 등은 직접 적어도 돼요.`,
+          children: H(`input`, {
+            class: `input`,
+            name: `bodyColor`,
+            value: i.bodyColor,
+            onInput: (event) => a((current) => ({ ...current, bodyColor: event.target.value, bodyColorHex: ``, bodyColorSource: `manual` })),
+            placeholder: `예: 버건디, 투명 블루, 마블 그린`,
+          }),
+        }),
+        H(K, {
+          label: `외관 색상 코드 (선택)`,
+          children: H(`div`, {
+            class: `color-row`,
+            children: [
+              H(`input`, {
+                class: `color-pick`, type: `color`, name: `bodyColorPick`,
+                "aria-label": `만년필 외관 색 고르기`,
+                value: Cn(i.bodyColorHex) ? i.bodyColorHex : `#334155`,
+                onInput: (event) => a((current) => ({ ...current, bodyColorHex: event.target.value.toLowerCase(), bodyColor: An(event.target.value), bodyColorSource: `manual` })),
+              }),
+              H(`input`, {
+                class: `input`, name: `bodyColorHex`, value: i.bodyColorHex,
+                placeholder: `#334455`, autocomplete: `off`,
+                onInput: (event) => a((current) => ({ ...current, bodyColorHex: event.target.value.trim(), ...(Cn(event.target.value.trim()) ? { bodyColor: An(event.target.value.trim()) } : {}), bodyColorSource: `manual` })),
+              }),
+            ],
           }),
         }),
         H(K, {
@@ -13563,6 +13683,8 @@ function Ni({ pens: e, inks: t, history: n, tests: r, papers: x = [] }) {
         `브랜드`,
         `모델`,
         `닙`,
+        `외관 색`,
+        `외관 색 코드`,
         `현재 상태`,
         `현재 잉크 브랜드`,
         `현재 잉크`,
@@ -13579,6 +13701,8 @@ function Ni({ pens: e, inks: t, history: n, tests: r, papers: x = [] }) {
           e.brand || ``,
           e.name || ``,
           e.nib || ``,
+          e.bodyColor || ``,
+          e.bodyColorHex || ``,
           Mi(e),
           (ji(e) && e.inkBrand) || ``,
           ji(e) ? e.inkName : ``,
@@ -14051,6 +14175,8 @@ var da = {
       brand: `브랜드`,
       name: `모델`,
       nib: `닙`,
+      bodyColor: [`외관 색`, `외관색`, `몸통 색`, `몸통색`],
+      bodyColorHex: [`외관 색 코드`, `외관색코드`, `몸통 색 코드`, `몸통색코드`],
       state: `현재상태`,
       inkBrand: `현재잉크브랜드`,
       inkName: `현재잉크`,
@@ -14233,6 +14359,13 @@ function Sa(e, t, n = Date.now()) {
           u = {},
           f = $(m, t, `nib`);
         f !== void 0 && (u.nib = Q(f));
+        let bodyColor = $(m, t, `bodyColor`), bodyHex = $(m, t, `bodyColorHex`);
+        bodyColor !== void 0 && ((u.bodyColor = Q(bodyColor)), (u.bodyColorSource = Q(bodyColor) ? `manual` : ``));
+        if (bodyHex !== void 0 && Q(bodyHex) !== ``) {
+          Cn(Q(bodyHex))
+            ? ((u.bodyColorHex = Q(bodyHex).toLowerCase()), (u.bodyColorSource = `manual`), !u.bodyColor && (u.bodyColor = An(Q(bodyHex))))
+            : r.warnings.push(`만년필 ${t.n}행: 외관 색 코드는 #rrggbb 형식이어야 해서 건너뛰었어요`);
+        }
         let p = $(m, t, `notes`);
         p !== void 0 && (u.notes = Q(p));
         let h = $(m, t, `fillDate`);
@@ -15415,7 +15548,7 @@ var CSVRequiredFields = {
   만년필: [`brand`, `name`], 잉크: [`brand`, `name`],
   [`잉입 기록`]: [`when`, `pen`, `ink`], [`시필 노트`]: [`date`, `pen`, `ink`], 종이: [`name`],
 }, CSVFieldNames = {
-  brand: `브랜드`, name: `이름·모델`, nib: `닙`, state: `현재 상태`, inkBrand: `잉크 브랜드`, inkName: `잉크명`,
+  brand: `브랜드`, name: `이름·모델`, nib: `닙`, bodyColor: `외관 색`, bodyColorHex: `외관 색 코드`, state: `현재 상태`, inkBrand: `잉크 브랜드`, inkName: `잉크명`,
   fillDate: `확인 일자`, cleaningIntervalDays: `세척 주기`, lastCleanedDate: `마지막 세척일`, cleaningLog: `세척 이력`, notes: `메모`,
   family: `색 계열`, hue: `색조`, colorHex: `색상 코드`, effect: `특성`, effects: `잉크 효과 코드`, sheenLevel: `테 강도`, sheenColor: `테 색`, shadingLevel: `농담 강도`, shimmerLevel: `펄 강도`, flowLevel: `흐름 평가`, lubricationLevel: `윤활감 평가`, flow: `흐름 메모`, pkg: `보유 형태`, cap: `보유 용량`, rem: `잔량`,
   when: `날짜`, type: `기록 유형`, pen: `만년필`, ink: `잉크`, prev: `이전 잉크`, rating: `총평·평가`, note: `메모`,
@@ -16239,7 +16372,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.137.3`;
+  oo = `1.137.4`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
