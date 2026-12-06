@@ -11774,9 +11774,10 @@ function PaperProfilesPage() {
                     ? `추천 정보 ${propertyCoverage}/3 · 보완: ${missingProperties.join(`·`)}`
                     : `추천 정보 ${propertyCoverage}/3`,
                 }),
-                similarPapers.length > 0 && H(`div`, {
+                similarPapers.length > 0 && H(`details`, {
                   class: `paper-similar-list`,
                   children: [
+                    H(`summary`, { children: `유사 종이 ${similarPapers.length}개 · 추천 참고` }),
                     H(`p`, { class: `hint`, children: `추천에서 함께 참고할 유사 종이:` }),
                     H(`ul`, {
                       class: `plain-list`,
@@ -16238,7 +16239,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.137.2`;
+  oo = `1.137.3`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
