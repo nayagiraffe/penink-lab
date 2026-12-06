@@ -1716,9 +1716,11 @@ select.input {
   grid-template-columns: minmax(66px, max-content) minmax(0, 1fr);
   align-items: start;
   column-gap: 10px;
+  text-align: left;
 }
 .reco-card-line > b {
   color: var(--muted);
+  text-align: left;
 }
 .reco-card-line > :not(b) {
   min-width: 0;
@@ -1743,7 +1745,7 @@ select.input {
 }
 @media (min-width: 901px) {
   .reco-summary {
-    min-height: 230px;
+    min-height: 145px;
   }
   .reco-card-info {
     position: relative;
