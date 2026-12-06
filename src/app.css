@@ -1688,7 +1688,7 @@ select.input {
 }
 .reco-main {
   flex: 1;
-  gap: 6px;
+  gap: 2px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1702,6 +1702,7 @@ select.input {
   display: grid;
   gap: 8px;
   margin-top: auto;
+  padding-top: 1em;
   width: calc(100% + var(--reco-lead-offset, 86px));
   margin-left: calc(-1 * var(--reco-lead-offset, 86px));
 }
@@ -1723,6 +1724,8 @@ select.input {
   gap: 7px;
   display: grid;
   font-size: 12.5px;
+  width: calc(100% + var(--reco-lead-offset, 86px));
+  margin-left: calc(-1 * var(--reco-lead-offset, 86px));
 }
 .reco-card-line {
   display: grid;
@@ -1761,19 +1764,7 @@ select.input {
     min-height: 145px;
   }
   .reco-card-info {
-    position: relative;
-    isolation: isolate;
-    background: transparent;
     flex: 1;
-  }
-  .reco-card-info::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: -9px 0;
-    left: calc(-1 * var(--reco-lead-offset, 86px));
-    background: var(--sunken);
-    border-radius: 12px;
   }
 }
 .swap-pen {
