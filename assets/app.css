@@ -1746,7 +1746,22 @@ select.input {
     min-height: 230px;
   }
   .reco-card-info {
+    position: relative;
+    isolation: isolate;
+    background: transparent;
     flex: 1;
+  }
+  .reco-card-info::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -9px 0;
+    left: calc(-1 * var(--reco-lead-offset, 86px));
+    background: var(--sunken);
+    border-radius: 12px;
+  }
+  .reco-row:has(.reco-lead.wide) {
+    --reco-lead-offset: 118px;
   }
 }
 .swap-pen {
