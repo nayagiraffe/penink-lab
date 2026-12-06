@@ -2323,7 +2323,7 @@ function jt(e, t = {}) {
       u = 58,
       m = 0,
       h = i.wetness,
-      scoreBreakdown = { penInkFlow: 0, paperEvidence: 0, inkEffects: 0, colorHarmony: 0, usageHistory: 0, paperProfile: 0 },
+      scoreBreakdown = { penInkFlow: 0, paperEvidence: 0, inkEffects: 0, colorHarmony: 0, personalPreference: 0, usageHistory: 0, paperProfile: 0 },
       addScore = (key, points) => {
         u += points;
         scoreBreakdown[key] += points;
@@ -2403,6 +2403,9 @@ function jt(e, t = {}) {
     if (a.sheen) {
       addScore(`inkEffects`, -Math.round(3 * a.sheenStrength * l[2]));
       addScore(`inkEffects`, Math.round(4 * a.sheenStrength * l[3]));
+      let preferencePoints = Math.round(8 * a.sheenStrength);
+      addScore(`personalPreference`, preferencePoints);
+      s.push(`선호 특성: 테 강도 ${Math.round(a.sheenStrength * 100)}% (+${preferencePoints})`);
       s.push(n.sheenLevel
         ? `광택(sheen) · 강도 ${Math.round(a.sheenStrength * 100)}%`
         : `광택(sheen) 표시 · 강도 미기록`);
@@ -2644,6 +2647,7 @@ function jt(e, t = {}) {
         { key: `paperEvidence`, label: `번짐·종이별 시필`, points: scoreBreakdown.paperEvidence },
         { key: `inkEffects`, label: `잉크 효과·윤활`, points: scoreBreakdown.inkEffects },
         { key: `colorHarmony`, label: `색상 조화`, points: scoreBreakdown.colorHarmony },
+        { key: `personalPreference`, label: `사용자 선호 · 테`, points: scoreBreakdown.personalPreference },
         { key: `usageHistory`, label: `실제 사용 평가`, points: scoreBreakdown.usageHistory },
         { key: `paperProfile`, label: `종이 프로필 추정`, points: scoreBreakdown.paperProfile },
       ],
@@ -16475,7 +16479,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.138.5`;
+  oo = `1.138.6`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
