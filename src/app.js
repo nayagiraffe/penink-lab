@@ -1948,7 +1948,7 @@ function Tt(e, t) {
     e.state
   );
 }
-function W({ title: e, onClose: t, children: n }) {
+function W({ title: e, onClose: t, children: n, className: className = `` }) {
   let r = ft(null),
     i = ft(document.activeElement);
   return (
@@ -1972,7 +1972,7 @@ function W({ title: e, onClose: t, children: n }) {
         e.target === e.currentTarget && t();
       },
       children: H(`div`, {
-        class: `sheet`,
+        class: `sheet` + (className ? ` ${className}` : ``),
         role: `dialog`,
         "aria-modal": `true`,
         "aria-label": e,
@@ -5594,6 +5594,35 @@ function qn({ kind: e, rec: t, onClose: n }) {
         children: o.t,
       }),
     ],
+  });
+}
+function TestPhotoViewer({ test, onClose }) {
+  let { photos } = U(),
+    [src, setSrc] = R(``),
+    [failed, setFailed] = R(!1);
+  z(() => {
+    let active = !0,
+      objectUrl = ``;
+    photos.fullBlob(test.photo).then((blob) => {
+      if (!blob) {
+        active && setFailed(!0);
+        return;
+      }
+      objectUrl = URL.createObjectURL(blob);
+      active ? setSrc(objectUrl) : URL.revokeObjectURL(objectUrl);
+    }).catch(() => active && setFailed(!0));
+    return () => {
+      active = !1;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [test.photo]);
+  return H(W, {
+    title: `시필 사진 · ${test.date || ``}`,
+    onClose,
+    className: `photo-viewer-sheet`,
+    children: src
+      ? H(`img`, { class: `test-photo-full`, src, alt: `시필 사진 확대 보기` })
+      : H(`p`, { class: `hint center`, role: failed ? `alert` : `status`, children: failed ? `사진을 불러오지 못했어요.` : `사진을 불러오는 중…` }),
   });
 }
 var Jn = [`Standard`, `Sheen`, `Shimmer`, `Shading`],
@@ -12570,53 +12599,58 @@ function bi() {
           }) : null,
         }),
       H(`ul`, {
-        class: `log`,
+        class: `log test-record-grid`,
         children: l.map((n) =>
           H(
             `li`,
             {
-              class: `card pad`,
+              class: `card pad test-record-card`,
               "data-test": n.id,
               children: [
+                H(`div`, {
+                  class: `test-record-head`,
+                  children: [
+                    H(`div`, {
+                      class: `log-title`,
+                      children: [
+                        H(`b`, { children: c(o, n.penId) }),
+                        ` × `,
+                        H(`b`, { children: c(s, n.inkId) }),
+                      ],
+                    }),
+                    H(`time`, { class: `muted`, dateTime: n.date || ``, children: n.date || `날짜 미기록` }),
+                  ],
+                }),
                 t.src(n.photo) &&
                   H(`button`, {
-                    class: `test-photo`,
+                    class: `test-photo test-record-photo`,
                     type: `button`,
                     "data-testphoto": n.id,
-                    "aria-label": `시필 사진 보기`,
-                    onClick: () => a({ k: `photo`, r: n }),
+                    "aria-label": `시필 사진 확대 보기`,
+                    onClick: () => a({ k: `zoom`, r: n }),
                     children: H(At, { src: t.src(n.photo), alt: `시필 사진` }),
                   }),
+                paperName(n) && H(`span`, { class: `test-record-paper`, children: paperName(n) }),
                 H(`div`, {
-                  class: `log-title`,
+                  class: `test-record-metrics`,
                   children: [
-                    H(`b`, { children: c(o, n.penId) }),
-                    ` × `,
-                    H(`b`, { children: c(s, n.inkId) }),
+                    metricDefs.filter((metric) => n[metric.key] !== `` && n[metric.key] != null).map((metric) => H(`span`, {
+                      class: `test-record-metric`,
+                      children: [H(`b`, { children: `${metric.label} · ` }), metric.values[String(n[metric.key])] || String(n[metric.key])],
+                    }, metric.key)),
+                    n.drySeconds != null && H(`span`, { class: `test-record-metric`, children: [H(`b`, { children: `건조 · ` }), `${n.drySeconds}초`] }),
                   ],
                 }),
+                n.notes && H(`p`, { class: `test-record-notes`, children: n.notes }),
                 H(`div`, {
-                  class: `muted`,
-                  children: [
-                    n.date,
-                    n.rating ? ` · 만족도 ${n.rating}` : ``,
-                    paperName(n) ? ` · ${paperName(n)}` : ``,
-                    n.sheen && n.sheen !== `없음` ? ` · 테 ${n.sheen}` : ``,
-                    n.shading && n.shading !== `없음`
-                      ? ` · 농담 ${n.shading}`
-                      : ``,
-                    n.notes ? ` · ${n.notes}` : ``,
-                  ],
-                }),
-                H(`div`, {
-                  class: `actions`,
+                  class: `actions test-record-actions`,
                   children: [
                     H(`button`, {
                       class: `chip`,
                       type: `button`,
                       "data-testpic": n.id,
                       onClick: () => a({ k: `photo`, r: n }),
-                      children: `사진`,
+                      children: `사진 관리`,
                     }),
                     H(`button`, {
                       class: `chip`,
@@ -12672,6 +12706,12 @@ function bi() {
         H(qn, {
           kind: `tests`,
           rec: r.tests.find((e) => e.id === i.r.id) || i.r,
+          onClose: () => a(null),
+        }),
+      i &&
+        i.k === `zoom` &&
+        H(TestPhotoViewer, {
+          test: r.tests.find((e) => e.id === i.r.id) || i.r,
           onClose: () => a(null),
         }),
     ],
@@ -16102,7 +16142,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.136.8`;
+  oo = `1.136.9`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,

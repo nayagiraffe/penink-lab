@@ -1923,6 +1923,27 @@ select.input {
   list-style: none;
   display: grid;
 }
+.test-record-grid {
+  align-items: stretch;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+.test-record-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.test-record-head {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.test-record-head .log-title {
+  overflow-wrap: anywhere;
+}
+.test-record-head time {
+  font-size: 12px;
+}
 .log-title {
   font-size: 14.5px;
 }
@@ -1942,6 +1963,63 @@ select.input {
   width: 100%;
   max-height: 200px;
   display: block;
+}
+.test-record-photo {
+  aspect-ratio: 16 / 9;
+  cursor: zoom-in;
+  margin: 0;
+}
+.test-record-photo img {
+  height: 100%;
+}
+.test-record-paper {
+  align-self: start;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+}
+.test-record-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.test-record-metric {
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.4;
+  padding: 5px 8px;
+}
+.test-record-metric b {
+  color: var(--muted);
+}
+.test-record-notes {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.photo-viewer-sheet {
+  width: min(96vw, 1100px);
+  max-width: 1100px;
+}
+.photo-viewer-sheet .sheet-body {
+  background: #111;
+  display: grid;
+  min-height: 120px;
+  place-items: center;
+  padding: 12px;
+}
+.test-photo-full {
+  display: block;
+  max-height: calc(88vh - 90px);
+  max-width: 100%;
+  object-fit: contain;
 }
 .dt {
   grid-template-columns: auto 1fr;
