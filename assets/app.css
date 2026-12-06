@@ -1761,7 +1761,7 @@ select.input {
 }
 @media (min-width: 901px) {
   .reco-summary {
-    min-height: 145px;
+    min-height: 125px;
   }
   .reco-card-info {
     flex: 1;
