@@ -11313,17 +11313,19 @@ function mi() {
                     }),
                     H(RecommendationScoreDetails, { match: e }),
                     H(pi, { r: e, base: S, isPen: b, curInk: T }),
-                    !b && (e.why || []).length > 0 &&
-                      H(`ul`, {
-                        class: `why`,
-                        children: e.why.map((e) => H(`li`, { children: e }, e)),
-                      }),
-                    !b && (e.warnings || []).length > 0 &&
-                      H(`ul`, {
-                        class: `warn`,
-                        children: e.warnings.map((e) =>
-                          H(`li`, { children: e }, e),
-                        ),
+                    !b && ((e.why || []).length > 0 || (e.warnings || []).length > 0) &&
+                      H(`div`, {
+                        class: `reco-card-info`,
+                        children: [
+                          (e.why || []).length > 0 && H(`div`, {
+                            class: `reco-card-line`,
+                            children: [H(`b`, { children: `추천 근거` }), H(`span`, { children: e.why.join(` · `) })],
+                          }),
+                          (e.warnings || []).length > 0 && H(`div`, {
+                            class: `reco-card-line reco-card-warning`,
+                            children: [H(`b`, { children: `주의` }), H(`span`, { children: e.warnings.join(` · `) })],
+                          }),
+                        ],
                       }),
                     b &&
                       H(`button`, {
@@ -16471,7 +16473,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.138.8`;
+  oo = `1.138.9`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
