@@ -1702,6 +1702,19 @@ select.input {
   display: grid;
   gap: 8px;
   margin-top: auto;
+  width: calc(100% + var(--reco-lead-offset, 86px));
+  margin-left: calc(-1 * var(--reco-lead-offset, 86px));
+}
+.reco-row:has(.reco-lead.wide) {
+  --reco-lead-offset: 118px;
+}
+.recommendation-score-details,
+.recommendation-score-details summary,
+.recommendation-score-details .stack {
+  text-align: left;
+}
+.recommendation-score-details .list-row {
+  justify-content: space-between;
 }
 .reco-card-info {
   background: var(--sunken);
@@ -1761,9 +1774,6 @@ select.input {
     left: calc(-1 * var(--reco-lead-offset, 86px));
     background: var(--sunken);
     border-radius: 12px;
-  }
-  .reco-row:has(.reco-lead.wide) {
-    --reco-lead-offset: 118px;
   }
 }
 .swap-pen {
