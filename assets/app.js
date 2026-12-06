@@ -5069,7 +5069,8 @@ var wn = [
   [/teal|turquoise|터콰이즈|청록/i, `#1f7f86`],
 ];
 function Tn(e) {
-  let t = `${e.name || ``} ${e.color || ``}`,
+  if (Cn(e.bodyColorHex)) return e.bodyColorHex.toLowerCase();
+  let t = `${e.bodyColor || ``} ${e.color || ``} ${e.name || ``}`,
     n = wn.find(([e]) => e.test(t));
   return n ? n[1] : `#1d1d20`;
 }
@@ -16462,7 +16463,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.137.5`;
+  oo = `1.137.6`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,

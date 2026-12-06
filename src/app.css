@@ -1003,6 +1003,12 @@ select.input {
   font-weight: 800;
   line-height: 1.3;
 }
+.pen-card .name-btn {
+  color: var(--body, currentColor);
+}
+.ink-card .name-btn {
+  color: var(--c-ink, currentColor);
+}
 .name-btn:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
