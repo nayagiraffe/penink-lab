@@ -2136,7 +2136,25 @@ function jt(e, t = {}) {
     );
   }
   function p(e) {
-    return f(e.family + ` ` + e.hue + ` ` + e.name);
+    let hex = usableInkColor(e);
+    return (
+      (hex && f(An(hex))) ||
+      f(e.family + ` ` + e.hue + ` ` + e.name)
+    );
+  }
+  function penHasRedTheme(e) {
+    return /bramstoker|브람스토커|dracula|드라큘라|vampire|흡혈/.test(
+      s([e.brand, e.name, e.model, e.color].filter(Boolean).join(` `)),
+    );
+  }
+  function penColorFamily(e) {
+    let recorded = f([
+      e.bodyColor,
+      Cn(e.bodyColorHex) ? An(e.bodyColorHex) : ``,
+    ].filter(Boolean).join(` `));
+    if (recorded) return recorded;
+    if (penHasRedTheme(e)) return `red`;
+    return f([e.color, e.name].filter(Boolean).join(` `));
   }
   let m =
       /^(pilot|platinum|sailor|nagasawa|namiki|세일러|파이롯트|플래티넘|나가사와|wancher|wancher)/i,
@@ -2298,6 +2316,7 @@ function jt(e, t = {}) {
         balance: [1, 1, 1, 1],
         fine: [1.6, 0.4, 1.1, 0.4],
         color: [0.55, 1.7, 0.75, 0.7],
+        colorSheen: [0.65, 2.1, 0.35, 2.5],
         sheen: [0.8, 0.65, 0.7, 1.7],
         care: [1, 0.35, 1.7, 0.4],
       }[r] || [1, 1, 1, 1],
@@ -2394,12 +2413,26 @@ function jt(e, t = {}) {
         ? `농담(shading) · 강도 ${Math.round(a.shadingStrength * 100)}%`
         : `농담(shading) 표시 · 강도 미기록`);
     }
-    let g = o(`direction`).value === `pen`,
-      v = o(`colorHint`).value;
-    if (g && v !== `any`) {
-      let e = v || f(t.brand + ` ` + t.name),
-        r = p(n);
-      e && r && e === r && (addScore(`colorHarmony`, 5 * l[1]), s.push(`색상 조화(보조 점수)`));
+    let v = o(`colorHint`).value;
+    if (v !== `any`) {
+      let e = v || penColorFamily(t),
+        r = p(n),
+        penHex = Cn(t.bodyColorHex) ? t.bodyColorHex.toLowerCase() : ``,
+        inkHex = usableInkColor(n),
+        deltaE = penHex && inkHex ? ColorDeltaE00(penHex, inkHex) : null;
+      if (deltaE !== null) {
+        let closeness = Math.max(0, 1 - deltaE / 80),
+          points = Math.round(5 * l[1] * closeness);
+        if (points) {
+          addScore(`colorHarmony`, points);
+          s.push(`카드에 기록된 만년필·잉크 색상 비교 · ΔE00 ${deltaE.toFixed(1)} (+${points})`);
+        } else c.push(`카드에 기록된 만년필·잉크 색 차이가 커 색 조화 점수 미반영 (ΔE00 ${deltaE.toFixed(1)})`);
+      } else if (e && r && e === r) {
+        addScore(`colorHarmony`, 5 * l[1]);
+        s.push(e === `red` && penHasRedTheme(t)
+          ? `브람 스토커 테마와 잉크 카드 색 계열 조화`
+          : `만년필·잉크 카드 색 계열 조화 (${e === `red` ? `빨강` : e})`);
+      }
     }
     let y = [...e.history.filter((e) => e.penId === t.id && e.inkId === n.id)]
       .reverse()
@@ -2735,11 +2768,7 @@ function jt(e, t = {}) {
     }
     function u(e) {
       try {
-        let recorded = f([
-          e.bodyColor,
-          Cn(e.bodyColorHex) ? An(e.bodyColorHex) : ``,
-        ].filter(Boolean).join(` `));
-        return recorded || f([e.color, e.name].filter(Boolean).join(` `));
+        return penColorFamily(e);
       } catch {
         return ``;
       }
@@ -2801,11 +2830,13 @@ function jt(e, t = {}) {
       try {
         D = p(n);
       } catch {}
-      var O = u(t);
+      var O = u(t),
+        hasRecordedColors = Cn(t.bodyColorHex) && !!usableInkColor(n);
       O &&
         D &&
         O === D &&
-        a.indexOf(`색상 조화(보조 점수)`) < 0 &&
+        !hasRecordedColors &&
+        !a.some((reason) => /색상 조화|몸통 색과 같은 계열/.test(reason)) &&
         ((i += 2), a.push(`만년필 몸통 색과 같은 계열 (+2)`));
       var k = r.liked[t.id];
       return (
@@ -10022,6 +10053,7 @@ var ti = [
     [`balance`, `균형`],
     [`fine`, `가는 선`],
     [`color`, `색감`],
+    [`colorSheen`, `색감·테`],
     [`sheen`, `테·농담`],
     [`care`, `관리 쉬움`],
   ],
@@ -16431,7 +16463,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.138.2`;
+  oo = `1.138.4`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
