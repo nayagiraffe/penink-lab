@@ -5108,7 +5108,8 @@ function An(hex) {
     i = ``,
     a = 1e9,
     o = Math.max(t, n, r) - Math.min(t, n, r),
-    s = o >= 24 ? Dn.filter(([e]) => !/블랙|그레이/.test(e)) : Dn;
+    chromatic = Math.max(t, n, r) >= 42 && o >= 12 && o / Math.max(t, n, r, 1) >= 0.16,
+    s = chromatic ? Dn.filter(([e]) => !/블랙|그레이/.test(e)) : Dn;
   for (let [e, t] of s) {
     let n = ColorDeltaE00(hex, t);
     n < a && ((a = n), (i = e));
@@ -5154,7 +5155,7 @@ function inkColorSourceLabel(ink = {}) {
 function hasUntrustedInkColor(ink) {
   return !!inkColorIssue(ink);
 }
-function jn(e, t, n, { includeDarkNeutral = !1 } = {}) {
+function jn(e, t, n, { includeDarkNeutral = !1, minChroma = 0 } = {}) {
   let r = new Map();
   for (let i = 0; i < n; i++)
     for (let a = 0; a < t; a++) {
@@ -5169,6 +5170,7 @@ function jn(e, t, n, { includeDarkNeutral = !1 } = {}) {
       if (ifDarkNeutral && !includeDarkNeutral) continue;
       let f = u / 255,
         p = u ? (u - d) / u : 0;
+      if (p < minChroma) continue;
       if (f > 0.88 && p < 0.15) continue;
       let m = (a + 0.5) / t - 0.5,
         h = (i + 0.5) / n - 0.5,
@@ -5536,16 +5538,16 @@ function qn({ kind: e, rec: t, onClose: n }) {
       l(!1);
     }
   }
-  async function extractPenRegion() {
+  async function extractPenRegion(includeNeutrals = !1) {
     if (e !== `pens` || !t.photo || c) return;
-    (l(!0), s({ t: `선택한 사진 영역에서 색을 추출하고 있어요…`, bad: !1 }));
+    (l(!0), s({ t: includeNeutrals ? `선택한 영역에서 검정·회색을 포함해 추출하고 있어요…` : `선택한 영역에서 그림자와 무채색을 줄여 추출하고 있어요…`, bad: !1 }));
     try {
       let blob = await i.fullBlob(t.photo),
         result = blob
-          ? await Mn(blob, photoRegion, { includeDarkNeutral: !0 })
+          ? await Mn(blob, photoRegion, { includeDarkNeutral: includeNeutrals, minChroma: includeNeutrals ? 0 : 0.1 })
           : null;
       if (!result) {
-        s({ t: `선택한 영역에서 색을 찾지 못했어요. 몸통이 선명하게 보이는 칸을 선택해 주세요.`, bad: !0 });
+        s({ t: `선택한 영역에 색상 표본이 부족해요. 몸통이 잘 보이는 칸을 고르거나 검정·회색 추출을 사용해 주세요.`, bad: !0 });
         return;
       }
       let colorData = {
@@ -5553,7 +5555,9 @@ function qn({ kind: e, rec: t, onClose: n }) {
         bodyColorHex: result.hex,
         bodyColorSource: `auto`,
         bodyColorAnalysis: {
-          method: `photo-region-dominant-v1`,
+          method: includeNeutrals ? `photo-region-neutral-v1` : `photo-region-chromatic-v2`,
+          includeNeutrals,
+          minChroma: includeNeutrals ? 0 : 0.1,
           col: photoRegion.col,
           row: photoRegion.row,
           samples: result.samples,
@@ -5562,7 +5566,7 @@ function qn({ kind: e, rec: t, onClose: n }) {
         },
       };
       await r.setPhoto(e, t.id, t.photo, colorData);
-      s({ t: `선택한 ${photoRegion.row + 1}행 ${photoRegion.col + 1}열에서 ${colorData.bodyColor} · ${colorData.bodyColorHex}을 추출해 적용했어요. 만년필 정보에서 확인해 주세요.`, bad: !1 });
+      s({ t: `선택한 ${photoRegion.row + 1}행 ${photoRegion.col + 1}열에서 ${colorData.bodyColor} · ${colorData.bodyColorHex}을 추출해 적용했어요. 실제 몸통색과 다르면 다른 칸을 선택해 확인해 주세요.`, bad: !1 });
     } catch (error) {
       s({ t: error.message || `색을 추출하지 못했어요.`, bad: !0 });
     } finally {
@@ -5641,8 +5645,15 @@ function qn({ kind: e, rec: t, onClose: n }) {
             class: `btn primary`,
             type: `button`,
             disabled: c,
-            onClick: extractPenRegion,
+            onClick: () => extractPenRegion(!1),
             children: c ? `선택 영역 분석 중…` : `선택한 영역에서 몸통 색 추출`,
+          }),
+          H(`button`, {
+            class: `btn outline`,
+            type: `button`,
+            disabled: c,
+            onClick: () => extractPenRegion(!0),
+            children: `검정·회색 펜 색 추출 (무채색 포함)`,
           }),
         ],
       }),
@@ -16473,7 +16484,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.137.9`;
+  oo = `1.138.0`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
