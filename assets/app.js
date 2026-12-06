@@ -2449,8 +2449,12 @@ function jt(e, t = {}) {
         (e) =>
           e.penId === t.id &&
           e.inkId === n.id &&
-          e.evidence === `hands-on` &&
+          (!e.evidence || e.evidence === `hands-on`) &&
           ([e.rating, e.width, e.smooth, e.feather, e.flow].some(S) ||
+            [e.drySeconds].some(S) ||
+            !!String(e.bleedThrough || ``).trim() ||
+            !!String(e.waterResistance || ``).trim() ||
+            !!String(e.notes || ``).trim() ||
             [`없음`, `약간`, `뚜렷`].includes(e.sheen) ||
             [`약함`, `중간`, `강함`].includes(e.shading)),
       ),
@@ -2593,17 +2597,21 @@ function jt(e, t = {}) {
         }
       }
     }
-    let certainty =
-      d(n)?.sourceVerification === `rechecked`
-        ? 55
-        : d(n)?.sourceVerification === `previous`
-          ? 38
-          : 14,
-      certaintyBreakdown = [{ label: `잉크 자료 검증 상태`, points: certainty }];
-    if (a.verifiedHandOn) {
-      certainty += 16;
-      certaintyBreakdown.push({ label: `이 조합의 직접 시필`, points: 16 });
-    } else if (a.checkedExternal) {
+    let sourcePoints =
+        d(n)?.sourceVerification === `rechecked`
+          ? 18
+          : d(n)?.sourceVerification === `previous`
+            ? 8
+            : 0,
+      certainty = sourcePoints,
+      certaintyBreakdown = [{ label: `잉크 자료 출처 검증`, points: sourcePoints }],
+      directSampleCount = Math.min(5, Math.max(b.length, a.verifiedHandOn ? 1 : 0));
+    if (directSampleCount) {
+      let directSamplePoints = Math.min(50, 35 + (directSampleCount - 1) * 4);
+      certainty += directSamplePoints;
+      certaintyBreakdown.push({ label: `직접 시필 기록 (${directSampleCount}건)`, points: directSamplePoints });
+    }
+    if (a.checkedExternal) {
       certainty += 7;
       certaintyBreakdown.push({ label: `사용자가 확인한 외부 자료`, points: 7 });
     }
@@ -2616,9 +2624,13 @@ function jt(e, t = {}) {
       certaintyBreakdown.push({ label: `펜 피드 흐름 기록`, points: 8 });
     }
     if (P) {
-      let paperTestPoints = Math.min(25, 8 + P * 4);
-      certainty += paperTestPoints;
-      certaintyBreakdown.push({ label: `조합 시필 표본`, points: paperTestPoints });
+      if (I) {
+        let paperTestPoints = Math.min(10, Math.round(P * 2));
+        if (paperTestPoints) {
+          certainty += paperTestPoints;
+          certaintyBreakdown.push({ label: `선택 종이 관련 시필`, points: paperTestPoints });
+        }
+      }
     }
     let certaintyWasCapped = certainty > 90;
     certainty = Math.min(90, certainty);
@@ -16463,7 +16475,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.138.4`;
+  oo = `1.138.5`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
