@@ -5116,6 +5116,11 @@ function An(hex) {
   }
   return i;
 }
+function validInkColorAnalysis(analysis) {
+  if (!analysis || !Number.isFinite(analysis.samples)) return !1;
+  if (analysis.method === `photo-point-median-v1`) return analysis.samples >= 9;
+  return analysis.samples >= 80 && Number.isFinite(analysis.dominantShare) && analysis.dominantShare >= 0.1;
+}
 function usableInkColor(ink) {
   let hex = ink && ink.colorHex;
   if (!Cn(hex)) return ``;
@@ -5123,12 +5128,62 @@ function usableInkColor(ink) {
     max = Math.max(r, g, b),
     min = Math.min(r, g, b);
   if (max < 48 && max - min < 18 && !inkClaimsDarkNeutral(ink)) return ``;
-  if (ink.colorSource === `auto`) {
-    let analysis = ink.colorAnalysis;
-    if (!analysis || !Number.isFinite(analysis.samples) || analysis.samples < 80 || !Number.isFinite(analysis.dominantShare) || analysis.dominantShare < 0.1)
-      return ``;
-  }
+  if (ink.colorSource === `auto` && !validInkColorAnalysis(ink.colorAnalysis)) return ``;
   return hex.toLowerCase();
+}
+async function samplePhotoPoint(photo, xRatio, yRatio) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(photo, { imageOrientation: `from-image` });
+    let width = bitmap.width,
+      height = bitmap.height,
+      radius = Math.max(2, Math.round(Math.min(width, height) / 180)),
+      centerX = Math.max(0, Math.min(width - 1, Math.round(xRatio * (width - 1)))),
+      centerY = Math.max(0, Math.min(height - 1, Math.round(yRatio * (height - 1)))),
+      left = Math.max(0, centerX - radius),
+      top = Math.max(0, centerY - radius),
+      right = Math.min(width, centerX + radius + 1),
+      bottom = Math.min(height, centerY + radius + 1),
+      sampleWidth = right - left,
+      sampleHeight = bottom - top,
+      canvas = document.createElement(`canvas`);
+    ((canvas.width = sampleWidth), (canvas.height = sampleHeight));
+    let context = canvas.getContext(`2d`, { willReadFrequently: !0 });
+    context.drawImage(bitmap, left, top, sampleWidth, sampleHeight, 0, 0, sampleWidth, sampleHeight);
+    let pixels = context.getImageData(0, 0, sampleWidth, sampleHeight).data,
+      reds = [], greens = [], blues = [];
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (pixels[index + 3] < 200) continue;
+      reds.push(pixels[index]); greens.push(pixels[index + 1]); blues.push(pixels[index + 2]);
+    }
+    if (!reds.length) return null;
+    let median = (values) => {
+      values.sort((first, second) => first - second);
+      return values[Math.floor(values.length / 2)];
+    },
+      hex = kn(median(reds), median(greens), median(blues)),
+      zoomCanvas = document.createElement(`canvas`);
+    zoomCanvas.width = zoomCanvas.height = 96;
+    let zoomContext = zoomCanvas.getContext(`2d`);
+    zoomContext.imageSmoothingEnabled = !1;
+    zoomContext.drawImage(canvas, 0, 0, sampleWidth, sampleHeight, 0, 0, 96, 96);
+    return { hex, samples: reds.length, x: xRatio, y: yRatio, zoomUrl: zoomCanvas.toDataURL(`image/png`) };
+  } catch {
+    return null;
+  } finally {
+    bitmap?.close && bitmap.close();
+  }
+}
+function photoPointReadout(sample) {
+  return sample && H(`div`, {
+    class: `photo-point-readout`,
+    children: [
+      H(`img`, { class: `photo-point-zoom`, src: sample.zoomUrl, alt: `선택한 부분 확대` }),
+      H(`span`, { class: `photo-point-swatch`, style: { background: sample.hex }, "aria-hidden": `true` }),
+      H(`b`, { children: sample.hex.toUpperCase() }),
+      H(`small`, { class: `muted`, children: `${sample.samples}개 표본 중앙값` }),
+    ],
+  });
 }
 function inkClaimsDarkNeutral(ink = {}) {
   return /black|blue[\s-]?black|gray|grey|charcoal|noir|nero|schwarz|negro|黒|ブラック|블랙|검정|흑|그레이|회색|차콜|무채색/i.test(
@@ -5144,7 +5199,7 @@ function inkColorIssue(ink = {}) {
     return `HEX 색은 거의 검정에 가깝지만 잉크 이름·색 분류는 검정·회색 계열이 아니어서 비교에서 제외`;
   if (ink.colorSource === `auto`) {
     let analysis = ink.colorAnalysis;
-    if (!analysis || !Number.isFinite(analysis.samples) || analysis.samples < 80 || !Number.isFinite(analysis.dominantShare) || analysis.dominantShare < 0.1)
+    if (!validInkColorAnalysis(analysis))
       return `사진 추출 표본이 부족하거나 분석 기록이 없어 비교에서 제외`;
   }
   return ``;
@@ -5423,7 +5478,7 @@ function qn({ kind: e, rec: t, onClose: n }) {
     [c, l] = R(!1),
     [u, d] = R(``),
     [f, p] = R(``),
-    [photoRegion, setPhotoRegion] = R({ col: 1, row: 1 }),
+    [photoPoint, setPhotoPoint] = R(null),
     [photoAspect, setPhotoAspect] = R(`1 / 1`);
   z(() => {
     let e = ``,
@@ -5474,25 +5529,8 @@ function qn({ kind: e, rec: t, onClose: n }) {
           }
         : {};
     }
-    if (e !== `inks` || t.colorSource === `manual`) return {};
-    let r = await autoInkPhotoColor(n, t);
-    return r
-      ? {
-          colorHex: r.hex,
-          colorSource: `auto`,
-          colorAnalysis: {
-            method: `photo-grid-hue-v2`,
-            col: r.col,
-            row: r.row,
-            samples: r.samples,
-            dominantShare: r.dominantShare,
-            candidateCount: r.candidateCount,
-            targetDeltaE: r.delta,
-            analyzedAt: new Date().toISOString(),
-          },
-          ...(t.hue ? {} : { hue: An(r.hex) }),
-        }
-      : {};
+    if (e === `inks`) return {};
+    return {};
   }
   async function g(a) {
     a.preventDefault();
@@ -5538,37 +5576,47 @@ function qn({ kind: e, rec: t, onClose: n }) {
       l(!1);
     }
   }
-  async function extractPenRegion(includeNeutrals = !1) {
-    if (e !== `pens` || !t.photo || c) return;
-    (l(!0), s({ t: includeNeutrals ? `선택한 영역에서 검정·회색을 포함해 추출하고 있어요…` : `선택한 영역에서 그림자와 무채색을 줄여 추출하고 있어요…`, bad: !1 }));
+  async function pickPhotoColor(event) {
+    if ((e !== `pens` && e !== `inks`) || !t.photo || c) return;
+    let rect = event.currentTarget.getBoundingClientRect(),
+      x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    (l(!0), s({ t: `사진에서 선택한 색을 읽고 있어요…`, bad: !1 }));
     try {
       let blob = await i.fullBlob(t.photo),
-        result = blob
-          ? await Mn(blob, photoRegion, { includeDarkNeutral: includeNeutrals, minChroma: includeNeutrals ? 0 : 0.1 })
-          : null;
+        result = blob ? await samplePhotoPoint(blob, x, y) : null;
       if (!result) {
-        s({ t: `선택한 영역에 색상 표본이 부족해요. 몸통이 잘 보이는 칸을 고르거나 검정·회색 추출을 사용해 주세요.`, bad: !0 });
+        s({ t: `이 위치의 색을 읽지 못했어요. 사진에서 색을 다시 눌러 주세요.`, bad: !0 });
         return;
       }
-      let colorData = {
-        bodyColor: An(result.hex),
-        bodyColorHex: result.hex,
-        bodyColorSource: `auto`,
-        bodyColorAnalysis: {
-          method: includeNeutrals ? `photo-region-neutral-v1` : `photo-region-chromatic-v2`,
-          includeNeutrals,
-          minChroma: includeNeutrals ? 0 : 0.1,
-          col: photoRegion.col,
-          row: photoRegion.row,
-          samples: result.samples,
-          dominantShare: result.dominantShare,
-          analyzedAt: new Date().toISOString(),
-        },
-      };
-      await r.setPhoto(e, t.id, t.photo, colorData);
-      s({ t: `선택한 ${photoRegion.row + 1}행 ${photoRegion.col + 1}열에서 ${colorData.bodyColor} · ${colorData.bodyColorHex}을 추출해 적용했어요. 실제 몸통색과 다르면 다른 칸을 선택해 확인해 주세요.`, bad: !1 });
+      setPhotoPoint(result);
+      s({ t: `선택 색상 ${result.hex} · 표본 ${result.samples}개`, bad: !1 });
     } catch (error) {
       s({ t: error.message || `색을 추출하지 못했어요.`, bad: !0 });
+    } finally {
+      l(!1);
+    }
+  }
+  async function applyPhotoPointColor() {
+    if (!photoPoint || !t.photo || c) return;
+    (l(!0), s({ t: `선택한 색상을 적용하고 있어요…`, bad: !1 }));
+    try {
+      let colorData = e === `pens`
+        ? {
+            bodyColor: An(photoPoint.hex),
+            bodyColorHex: photoPoint.hex,
+            bodyColorSource: `auto`,
+            bodyColorAnalysis: { method: `photo-point-median-v1`, x: photoPoint.x, y: photoPoint.y, samples: photoPoint.samples, analyzedAt: new Date().toISOString() },
+          }
+        : {
+            colorHex: photoPoint.hex,
+            colorSource: `auto`,
+            colorAnalysis: { method: `photo-point-median-v1`, x: photoPoint.x, y: photoPoint.y, samples: photoPoint.samples, analyzedAt: new Date().toISOString() },
+          };
+      await r.setPhoto(e, t.id, t.photo, colorData);
+      s({ t: e === `pens` ? `외관 색 ${colorData.bodyColor} · ${colorData.bodyColorHex}을 적용했어요.` : `잉크 색 ${colorData.colorHex}을 적용했어요.`, bad: !1 });
+    } catch (error) {
+      s({ t: error.message || `색을 적용하지 못했어요.`, bad: !0 });
     } finally {
       l(!1);
     }
@@ -5589,7 +5637,7 @@ function qn({ kind: e, rec: t, onClose: n }) {
     }),
     photoRatio = photoAspect.split(` / `).map(Number),
     cropPreview = u
-      ? e === `pens`
+      ? e === `pens` || e === `inks`
         ? H(`div`, {
             class: `color-crop-preview pen-color-crop-preview`,
             style: {
@@ -5599,29 +5647,19 @@ function qn({ kind: e, rec: t, onClose: n }) {
             children: [
               H(`img`, {
                 src: u,
-                alt: `만년필 사진, 색을 추출할 영역을 선택하세요`,
+                class: `photo-sampler`,
+                alt: e === `pens` ? `만년필 사진, 눌러서 색을 선택하세요` : `잉크 사진, 눌러서 색을 선택하세요`,
+                onClick: pickPhotoColor,
                 onLoad: (event) => {
                   let image = event.target;
                   if (image.naturalWidth && image.naturalHeight)
                     setPhotoAspect(`${image.naturalWidth} / ${image.naturalHeight}`);
                 },
               }),
-              H(`div`, {
-                class: `color-crop-grid pen-color-crop-grid`,
-                children: Array.from({ length: 9 }, (_, index) => {
-                  let col = index % 3,
-                    row = Math.floor(index / 3),
-                    selected = photoRegion.col === col && photoRegion.row === row;
-                  return H(`button`, {
-                    class: `color-crop-cell` + (selected ? ` selected` : ``),
-                    type: `button`,
-                    "aria-label": `${row + 1}행 ${col + 1}열 영역 선택`,
-                    "aria-pressed": selected,
-                    disabled: c,
-                    onClick: () => setPhotoRegion({ col, row }),
-                    children: `${row + 1} · ${col + 1}`,
-                  });
-                }),
+              photoPoint && H(`span`, {
+                class: `photo-point-marker`,
+                style: { left: `${photoPoint.x * 100}%`, top: `${photoPoint.y * 100}%` },
+                "aria-hidden": `true`,
               }),
             ],
           })
@@ -5633,38 +5671,41 @@ function qn({ kind: e, rec: t, onClose: n }) {
       : `시필 사진 · ${t.date || ``}`,
     onClose: n,
     children: [
-      e === `pens` && t.photo && u
+      (e === `pens` || e === `inks`) && t.photo && u
         ? H(`div`, {
             class: `pen-photo-tools-layout`,
             children: [
-              H(`div`, { class: `photo-prev pen-color-photo-prev`, children: cropPreview }),
+              H(`div`, {
+                class: `photo-prev pen-color-photo-prev`,
+                children: [
+                  cropPreview,
+                  photoPoint && H(`div`, {
+                    class: `photo-point-readout`,
+                    children: [
+                      H(`img`, { src: photoPoint.zoomUrl, alt: `선택한 사진 색 확대`, class: `photo-point-zoom` }),
+                      H(`span`, { class: `photo-point-swatch`, style: { background: photoPoint.hex }, "aria-hidden": `true` }),
+                      H(`b`, { children: photoPoint.hex.toUpperCase() }),
+                      H(`small`, { class: `muted`, children: `${photoPoint.samples}개 표본 중앙값` }),
+                    ],
+                  }),
+                ],
+              }),
               H(`div`, {
                 class: `stack pen-photo-actions`,
                 children: [
           H(`p`, {
                     class: `hint`,
-                    children: `사진에서 몸통이 잘 보이는 칸을 선택하세요.`,
+                    children: e === `pens` ? `사진에서 만년필 몸통의 원하는 지점을 눌러 색을 선택하세요.` : `사진에서 잉크색이 보이는 지점을 눌러 색을 선택하세요.`,
           }),
           H(`button`, {
             class: `btn primary`,
             type: `button`,
-            disabled: c,
-            onClick: () => extractPenRegion(!1),
-            children: c ? `선택 영역 분석 중…` : `선택한 영역에서 몸통 색 추출`,
+                    disabled: c || !photoPoint,
+                    onClick: applyPhotoPointColor,
+                    children: c ? `색을 읽고 있어요…` : photoPoint ? `선택한 색상 적용` : `사진에서 색을 찍어 주세요`,
           }),
                   albumPicker,
                   cameraPicker,
-                  H(`details`, {
-                    class: `pen-neutral-extract`,
-                    children: [
-                      H(`summary`, { children: `검정·회색 펜 색 추출` }),
-                      H(`button`, {
-                        class: `btn outline`, type: `button`, disabled: c,
-                        onClick: () => extractPenRegion(!0),
-                        children: `선택 영역에 무채색 포함`,
-                      }),
-                    ],
-                  }),
                 ],
               }),
             ],
@@ -5673,8 +5714,8 @@ function qn({ kind: e, rec: t, onClose: n }) {
       H(`div`, {
         class: `stack`,
         children: [
-          (e !== `pens` || !t.photo || !u) && albumPicker,
-          (e !== `pens` || !t.photo || !u) && cameraPicker,
+          ((e !== `pens` && e !== `inks`) || !t.photo || !u) && albumPicker,
+          ((e !== `pens` && e !== `inks`) || !t.photo || !u) && cameraPicker,
           H(`form`, {
             class: `url-form`,
             onSubmit: g,
@@ -7359,36 +7400,27 @@ function Tr({ kind: e, onClose: t, prefill: n }) {
   );
   async function chooseColorPhoto(file) {
     if (!file) return;
-    let draft = { blob: file, url: URL.createObjectURL(file), col: 1, row: 1 };
+    let draft = { blob: file, url: URL.createObjectURL(file) };
     setPhotoDraft(draft);
-    setColorMessage(null);
+    setColorMessage({ prompt: !0 });
     setPendingColorAdd(null);
-    if (!a) {
-      setExtractingColor(!0);
-      try {
-        let result = await autoInkPhotoColor(file, m);
-        if (result) {
-          let nextDraft = { ...draft, col: result.col, row: result.row };
-          setPhotoDraft(nextDraft);
-          h((current) => ({ ...current, colorHex: result.hex, colorSource: `auto`, colorAnalysis: { method: `photo-grid-hue-v2`, col: result.col, row: result.row, samples: result.samples, dominantShare: result.dominantShare, candidateCount: result.candidateCount, targetDeltaE: result.delta, analyzedAt: new Date().toISOString() } }));
-          setColorMessage({ hex: result.hex, samples: result.samples, dominantShare: result.dominantShare, automatic: !0 });
-        } else setColorMessage({ none: !0 });
-      } finally {
-        setExtractingColor(!1);
-      }
-    }
   }
-  async function extractAddColor() {
-    if (!photoDraft) return;
+  async function pickAddColorPoint(event) {
+    if (!photoDraft || extractingColor) return;
+    let rect = event.currentTarget.getBoundingClientRect(),
+      x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
     (setExtractingColor(!0), setColorMessage(null));
     try {
-      let result = await Mn(photoDraft.blob, photoDraft);
+      let result = await samplePhotoPoint(photoDraft.blob, x, y);
       if (!result) {
         setColorMessage({ none: !0 });
         return;
       }
-      (h((current) => ({ ...current, colorHex: result.hex, colorSource: `auto`, colorAnalysis: { method: `photo-region-dominant-v2`, col: photoDraft.col, row: photoDraft.row, samples: result.samples, dominantShare: result.dominantShare, analyzedAt: new Date().toISOString() } })),
-        setColorMessage({ hex: result.hex, samples: result.samples, dominantShare: result.dominantShare }));
+      setPhotoDraft({ ...photoDraft, point: result });
+      h((current) => ({ ...current, colorHex: result.hex, colorSource: `auto`, colorAnalysis: { method: `photo-point-median-v1`, x: result.x, y: result.y, samples: result.samples, analyzedAt: new Date().toISOString() } }));
+      setPendingColorAdd(null);
+      setColorMessage({ ...result, point: !0 });
     } finally {
       setExtractingColor(!1);
     }
@@ -7748,7 +7780,7 @@ function Tr({ kind: e, onClose: t, prefill: n }) {
                       class: `field`,
                       children: [
                         H(`span`, { class: `flabel`, children: `색상 (선택)` }),
-                        H(`p`, { class: `hint`, children: `사진을 올리면 앱이 3×3 영역을 살펴 잉크색 HEX를 자동으로 찾아요. 추출 영역과 HEX는 저장 전에 확인할 수 있어요.` }),
+                        H(`p`, { class: `hint`, children: `사진을 올린 뒤 잉크가 보이는 지점을 눌러 스포이드로 색을 선택하세요. 선택한 HEX를 확인하고 바꿀 수 있어요.` }),
                         H(`div`, {
                           class: `color-row`,
                           children: [
@@ -7778,7 +7810,7 @@ function Tr({ kind: e, onClose: t, prefill: n }) {
                           children: H(`label`, {
                             class: `chip` + (extractingColor ? ` disabled` : ``),
                             children: [
-                              `사진에서 영역 선택`,
+                              `사진에서 색 선택`,
                               H(`input`, { type: `file`, accept: `image/*`, hidden: !0, name: `addColorPhoto`, disabled: extractingColor, onChange: (event) => { let file = event.target.files && event.target.files[0]; event.target.value = ``; chooseColorPhoto(file); } }),
                             ],
                           }),
@@ -7786,16 +7818,15 @@ function Tr({ kind: e, onClose: t, prefill: n }) {
                         photoDraft && H(`div`, {
                           class: `color-crop stack`,
                           children: [
-                            H(`p`, { class: `hint`, children: `사진을 올리면 색을 자동으로 찾고, 아래에서 영역을 바꿔 다시 추출할 수도 있어요.` }),
+                            H(`p`, { class: `hint`, children: `사진에서 잉크색을 직접 눌러 선택하세요.` }),
                             H(`div`, { class: `color-crop-preview`, children: [
-                              H(`img`, { src: photoDraft.url, alt: `색을 추출할 잉크 사진` }),
-                              H(`div`, { class: `color-crop-grid`, "aria-hidden": `true`, children: Array.from({ length: 9 }, (_, index) => { let col = index % 3, row = Math.floor(index / 3), selected = photoDraft.col === col && photoDraft.row === row; return H(`div`, { class: `color-crop-cell` + (selected ? ` selected` : ``), children: selected ? `선택` : `` }, index); }) }),
+                              H(`img`, { class: `photo-sampler`, src: photoDraft.url, alt: `색을 추출할 잉크 사진`, onClick: pickAddColorPoint }),
+                              photoDraft.point && H(`span`, { class: `photo-point-marker`, style: { left: `${photoDraft.point.x * 100}%`, top: `${photoDraft.point.y * 100}%` }, "aria-hidden": `true` }),
                             ] }),
-                            H(`div`, { class: `color-crop-selectors`, role: `group`, "aria-label": `색 추출 영역 선택`, children: Array.from({ length: 9 }, (_, index) => { let col = index % 3, row = Math.floor(index / 3), selected = photoDraft.col === col && photoDraft.row === row; return H(`button`, { class: `color-crop-selector` + (selected ? ` selected` : ``), type: `button`, "aria-label": `${row + 1}행 ${col + 1}열 영역${selected ? ` 선택됨` : ``}`, "aria-pressed": selected, onClick: () => { setPhotoDraft({ ...photoDraft, col, row }); setColorMessage(null); }, children: `${row + 1} · ${col + 1}` }, index); }) }),
-                            H(`button`, { class: `chip`, type: `button`, disabled: extractingColor, onClick: extractAddColor, children: extractingColor ? `색을 분석하고 있어요…` : `선택한 영역에서 색 추출` }),
+                            photoPointReadout(photoDraft.point),
                           ],
                         }),
-                        colorMessage && H(`p`, { class: `hint`, role: `status`, children: colorMessage.none ? `선택한 칸에서 색을 찾지 못했어요. 다른 영역을 고르거나 HEX를 직접 입력해 주세요.` : `사진에서 ${colorMessage.hex} 를 찾았어요. 표본 ${colorMessage.samples.toLocaleString()}개 · 대표 색 그룹 ${Math.round(colorMessage.dominantShare * 100)}% (정확도 점수는 아님)` }),
+                        colorMessage && H(`p`, { class: `hint`, role: `status`, children: colorMessage.prompt ? `사진 위를 눌러 색을 선택하면 HEX가 여기에 표시돼요.` : colorMessage.none ? `이 위치에서 색을 읽지 못했어요. 사진의 잉크 영역을 다시 눌러 주세요.` : `사진에서 ${colorMessage.hex.toUpperCase()} 를 선택했어요. 주변 ${colorMessage.samples.toLocaleString()}개 픽셀의 중앙값이에요.` }),
                         Cn(m.colorHex) && H(`div`, {
                           class: `color-match-box`,
                           role: `status`,
@@ -8555,60 +8586,36 @@ function Gr({ ink: e, onClose: t }) {
   );
   async function h(e) {
     if (!e) return;
-    let draft = { blob: e, url: URL.createObjectURL(e), col: 1, row: 1 };
+    let draft = { blob: e, url: URL.createObjectURL(e) };
     setPhotoDraft(draft);
-    u(null);
+    u({ prompt: !0 });
+  }
+  async function pickInkEditPoint(event) {
+    if (!photoDraft || d) return;
+    let rect = event.currentTarget.getBoundingClientRect(),
+      x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
     f(!0);
     try {
-      let result = await autoInkPhotoColor(e, a);
-      if (!result) {
+      let sample = await samplePhotoPoint(photoDraft.blob, x, y);
+      if (!sample) {
         u({ none: !0 });
         return;
       }
-      setPhotoDraft({ ...draft, col: result.col, row: result.row });
-      o((current) => ({
-        ...current,
-        colorHex: result.hex,
+      setPhotoDraft({ ...photoDraft, point: sample });
+      o((e) => ({
+        ...e,
+        colorHex: sample.hex,
         colorSource: `auto`,
         colorAnalysis: {
-          method: `photo-grid-hue-v2`,
-          col: result.col,
-          row: result.row,
-          samples: result.samples,
-          dominantShare: result.dominantShare,
-          candidateCount: result.candidateCount,
-          targetDeltaE: result.delta,
+          method: `photo-point-median-v1`,
+          x,
+          y,
+          samples: sample.samples,
           analyzedAt: new Date().toISOString(),
         },
       }));
-      u({ hex: result.hex, name: An(result.hex), ...result, automatic: !0 });
-    } finally {
-      f(!1);
-    }
-  }
-  async function extractColor() {
-    if (!photoDraft) return;
-    (f(!0), u(null));
-    try {
-      let t = await Mn(photoDraft.blob, photoDraft);
-      if (!t) {
-        u({ none: !0 });
-        return;
-      }
-      (o((e) => ({
-        ...e,
-        colorHex: t.hex,
-        colorSource: `auto`,
-        colorAnalysis: {
-          method: `photo-region-dominant-v1`,
-          col: photoDraft.col,
-          row: photoDraft.row,
-          samples: t.samples,
-          dominantShare: t.dominantShare,
-          analyzedAt: new Date().toISOString(),
-        },
-      })),
-        u({ hex: t.hex, name: An(t.hex), ...t }));
+      u({ ...sample, point: !0 });
     } finally {
       f(!1);
     }
@@ -8834,71 +8841,21 @@ function Gr({ ink: e, onClose: t }) {
                 children: [
                   H(`p`, {
                     class: `hint`,
-                    children: `사진을 3×3으로 나눴어요. 잉크가 넓고 고르게 보이는 칸을 선택한 뒤 색을 추출하세요.`,
+                    children: `사진에서 잉크색이 보이는 지점을 눌러 스포이드로 선택하세요.`,
                   }),
                   H(`div`, {
                     class: `color-crop-preview`,
                     children: [
                       H(`img`, {
                         src: photoDraft.url,
+                        class: `photo-sampler`,
                         alt: `색을 추출할 잉크 사진`,
+                        onClick: pickInkEditPoint,
                       }),
-                      H(`div`, {
-                        class: `color-crop-grid`,
-                        "aria-hidden": `true`,
-                        children: Array.from({ length: 9 }, (_, index) => {
-                          let col = index % 3,
-                            row = Math.floor(index / 3),
-                            selected =
-                              photoDraft.col === col && photoDraft.row === row;
-                          return H(
-                            `div`,
-                            {
-                              class: `color-crop-cell` +
-                                (selected ? ` selected` : ``),
-                              children: selected ? `선택` : ``,
-                            },
-                            index,
-                          );
-                        }),
-                      }),
+                      photoDraft.point && H(`span`, { class: `photo-point-marker`, style: { left: `${photoDraft.point.x * 100}%`, top: `${photoDraft.point.y * 100}%` }, "aria-hidden": `true` }),
                     ],
                   }),
-                  H(`div`, {
-                    class: `color-crop-selectors`,
-                    role: `group`,
-                    "aria-label": `색 추출 영역 선택`,
-                    children: Array.from({ length: 9 }, (_, index) => {
-                      let col = index % 3,
-                        row = Math.floor(index / 3),
-                        selected =
-                          photoDraft.col === col && photoDraft.row === row;
-                      return H(
-                        `button`,
-                        {
-                          class: `color-crop-selector` +
-                            (selected ? ` selected` : ``),
-                          type: `button`,
-                          "aria-label": `${row + 1}행 ${col + 1}열 영역${selected ? ` 선택됨` : ``}`,
-                          "aria-pressed": selected,
-                          onClick: () => {
-                            setPhotoDraft({ ...photoDraft, col, row });
-                            u(null);
-                          },
-                          children: `${row + 1} · ${col + 1}`,
-                        },
-                        index,
-                      );
-                    }),
-                  }),
-                  H(`button`, {
-                    class: `chip`,
-                    type: `button`,
-                    id: `extractColorRegion`,
-                    disabled: d,
-                    onClick: extractColor,
-                    children: d ? `색을 분석하고 있어요…` : `선택한 영역에서 색 추출`,
-                  }),
+                  photoPointReadout(photoDraft.point),
                 ],
               }),
             l &&
@@ -8907,15 +8864,19 @@ function Gr({ ink: e, onClose: t }) {
                 id: `colorFound`,
                 role: `status`,
                 children: l.none
-                  ? `선택한 칸에서 색을 찾지 못했어요. 잉크가 넓게 보이고 반사·흰 배경이 적은 칸을 고르거나 색을 직접 입력해 주세요.`
-                  : H(b, {
+                  ? `이 위치에서 색을 읽지 못했어요. 잉크가 보이는 지점을 다시 눌러 주세요.`
+                  : l.prompt
+                    ? `사진 위를 누르면 색 코드가 여기에 표시돼요.`
+                    : l.point
+                      ? H(b, { children: [`선택 색상 `, H(`b`, { children: l.hex.toUpperCase() }), ` · 주변 ${l.samples}개 픽셀의 중앙값이에요.`] })
+                      : H(b, {
                       children: [
                         `사진에서 `,
                         H(`b`, { children: l.hex }),
                         ` 를 찾았어요(조명에 따라 달라질 수 있어요).`,
                       H(`small`, {
                         class: `muted`,
-                        children: ` 선택 칸 표본 ${l.samples.toLocaleString()}개 · 대표 색 그룹 가중 비율 ${Math.round(l.dominantShare * 100)}% (정확도 점수는 아님)`,
+                        children: `표본 ${l.samples.toLocaleString()}개`,
                       }),
                         l.name &&
                           l.name !== a.hue &&
@@ -8938,7 +8899,7 @@ function Gr({ ink: e, onClose: t }) {
               class: `fhint`,
               children:
                 a.colorSource === `auto`
-                  ? `사진에서 자동으로 찾은 색이에요.`
+                  ? `사진에서 선택하거나 추출한 색이에요.`
                   : a.colorHex
                     ? `직접 정한 색이에요.`
                     : `지금은 색 이름·계열로 추정한 대략의 색을 써요.`,
@@ -16470,7 +16431,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.138.1`;
+  oo = `1.138.2`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,

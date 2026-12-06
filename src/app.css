@@ -2583,6 +2583,49 @@ details summary {
   margin-top: 8px;
   width: 100%;
 }
+.photo-point-marker {
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #171719, 0 1px 5px #0009;
+  height: 18px;
+  pointer-events: none;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  z-index: 2;
+}
+.photo-sampler {
+  cursor: crosshair;
+}
+.photo-point-readout {
+  align-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 48px;
+  padding: 7px 10px;
+}
+.photo-point-zoom {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  height: 48px;
+  image-rendering: pixelated;
+  object-fit: cover;
+  width: 48px;
+}
+.photo-point-swatch {
+  border: 1px solid #0002;
+  border-radius: 50%;
+  height: 24px;
+  width: 24px;
+}
+.photo-point-readout b {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+}
 @media (min-width: 760px) {
   .pen-photo-tools-layout {
     grid-template-columns: minmax(0, 1.05fr) minmax(220px, 0.95fr);
