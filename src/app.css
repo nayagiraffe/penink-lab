@@ -2538,7 +2538,18 @@ details summary {
   min-height: 0;
   min-width: 0;
   padding: 4px;
+  pointer-events: auto;
   text-shadow: 0 1px 3px #000;
+}
+.pen-color-crop-preview img {
+  max-height: 46vh;
+}
+.pen-color-crop-grid .color-crop-cell {
+  appearance: none;
+  cursor: pointer;
+}
+.pen-photo-color-tools {
+  gap: 10px;
 }
 .color-crop-cell.selected {
   background: #ffffff35;

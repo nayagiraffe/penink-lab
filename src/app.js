@@ -5419,7 +5419,8 @@ function qn({ kind: e, rec: t, onClose: n }) {
     }),
     [c, l] = R(!1),
     [u, d] = R(``),
-    [f, p] = R(``);
+    [f, p] = R(``),
+    [photoRegion, setPhotoRegion] = R({ col: 1, row: 1 });
   z(() => {
     let e = ``,
       n = !1;
@@ -5533,6 +5534,39 @@ function qn({ kind: e, rec: t, onClose: n }) {
       l(!1);
     }
   }
+  async function extractPenRegion() {
+    if (e !== `pens` || !t.photo || c) return;
+    (l(!0), s({ t: `선택한 사진 영역에서 색을 추출하고 있어요…`, bad: !1 }));
+    try {
+      let blob = await i.fullBlob(t.photo),
+        result = blob
+          ? await Mn(blob, photoRegion, { includeDarkNeutral: !0 })
+          : null;
+      if (!result) {
+        s({ t: `선택한 영역에서 색을 찾지 못했어요. 몸통이 선명하게 보이는 칸을 선택해 주세요.`, bad: !0 });
+        return;
+      }
+      let colorData = {
+        bodyColor: An(result.hex),
+        bodyColorHex: result.hex,
+        bodyColorSource: `auto`,
+        bodyColorAnalysis: {
+          method: `photo-region-dominant-v1`,
+          col: photoRegion.col,
+          row: photoRegion.row,
+          samples: result.samples,
+          dominantShare: result.dominantShare,
+          analyzedAt: new Date().toISOString(),
+        },
+      };
+      await r.setPhoto(e, t.id, t.photo, colorData);
+      s({ t: `선택한 ${photoRegion.row + 1}행 ${photoRegion.col + 1}열에서 ${colorData.bodyColor} · ${colorData.bodyColorHex}을 추출해 적용했어요. 만년필 정보에서 확인해 주세요.`, bad: !1 });
+    } catch (error) {
+      s({ t: error.message || `색을 추출하지 못했어요.`, bad: !0 });
+    } finally {
+      l(!1);
+    }
+  }
   return H(W, {
     title: t.brand
       ? `사진 · ${t.brand} ${t.name}`
@@ -5540,10 +5574,66 @@ function qn({ kind: e, rec: t, onClose: n }) {
     onClose: n,
     children: [
       H(`div`, {
-        class: `photo-prev`,
+        class: `photo-prev` + (e === `pens` && u ? ` pen-color-photo-prev` : ``),
         children: u
-          ? H(`img`, { src: u, alt: `` })
+          ? e === `pens`
+            ? H(`div`, {
+                class: `color-crop-preview pen-color-crop-preview`,
+                children: [
+                  H(`img`, { src: u, alt: `만년필 사진, 색을 추출할 영역을 선택하세요` }),
+                  H(`div`, {
+                    class: `color-crop-grid pen-color-crop-grid`,
+                    children: Array.from({ length: 9 }, (_, index) => {
+                      let col = index % 3,
+                        row = Math.floor(index / 3),
+                        selected = photoRegion.col === col && photoRegion.row === row;
+                      return H(`button`, {
+                        class: `color-crop-cell` + (selected ? ` selected` : ``),
+                        type: `button`,
+                        "aria-label": `${row + 1}행 ${col + 1}열 영역 선택`,
+                        "aria-pressed": selected,
+                        disabled: c,
+                        onClick: () => setPhotoRegion({ col, row }),
+                        children: `${row + 1} · ${col + 1}`,
+                      });
+                    }),
+                  }),
+                ],
+              })
+            : H(`img`, { src: u, alt: `` })
           : H(`span`, { class: `muted`, children: `아직 사진이 없어요` }),
+      }),
+      e === `pens` && t.photo && H(`div`, {
+        class: `stack pen-photo-color-tools`,
+        children: [
+          H(`p`, {
+            class: `hint center`,
+            children: `사진에서 만년필 몸통이 있는 칸을 선택한 뒤 그 영역의 대표색을 추출하세요.`,
+          }),
+          H(`div`, {
+            class: `color-crop-selectors`,
+            children: Array.from({ length: 9 }, (_, index) => {
+              let col = index % 3,
+                row = Math.floor(index / 3),
+                selected = photoRegion.col === col && photoRegion.row === row;
+              return H(`button`, {
+                class: `color-crop-selector` + (selected ? ` selected` : ``),
+                type: `button`,
+                disabled: c,
+                "aria-pressed": selected,
+                onClick: () => setPhotoRegion({ col, row }),
+                children: `${row + 1} · ${col + 1}`,
+              });
+            }),
+          }),
+          H(`button`, {
+            class: `btn primary`,
+            type: `button`,
+            disabled: c,
+            onClick: extractPenRegion,
+            children: c ? `선택 영역 분석 중…` : `선택한 영역에서 몸통 색 추출`,
+          }),
+        ],
       }),
       H(`div`, {
         class: `stack`,
@@ -16372,7 +16462,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.137.4`;
+  oo = `1.137.5`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
