@@ -2801,22 +2801,12 @@ function jt(e, t = {}) {
       try {
         c = o(`direction`).value === `pen`;
       } catch {}
-      var f = (r.inked[n.id] || []).filter(function (e) {
-          return e.id !== t.id;
-        }),
-        m = f.reduce(function (e, t) {
-          return e + t.w;
-        }, 0);
-      if (c && m > 0) {
-        var h = Math.min(9, Math.round(m * 5));
-        ((i -= h),
-          s.push(`다른 만년필 ` + f.length + `자루에 잉입 중 (−` + h + `)`));
-      }
-      var _ = (r.inked[n.id] || []).some(function (e) {
+      var currentlyInkedPens = r.inked[n.id] || [],
+        _ = currentlyInkedPens.some(function (e) {
           return e.id === t.id;
         }),
         v = r.fills[n.id] || 0;
-      if (c && v >= 1 && !_) {
+      if (c && v >= 1 && !currentlyInkedPens.length && !_) {
         var y = Math.min(6, Math.round(v * 1.5));
         y > 0 && ((i -= y), s.push(`최근 자주 쓴 잉크 (−` + y + `)`));
       }
@@ -16481,7 +16471,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.138.7`;
+  oo = `1.138.8`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
