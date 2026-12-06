@@ -2323,7 +2323,7 @@ function jt(e, t = {}) {
       u = 58,
       m = 0,
       h = i.wetness,
-      scoreBreakdown = { penInkFlow: 0, paperEvidence: 0, inkEffects: 0, colorHarmony: 0, personalPreference: 0, usageHistory: 0, paperProfile: 0 },
+      scoreBreakdown = { penInkFlow: 0, paperEvidence: 0, inkEffects: 0, lubrication: 0, colorHarmony: 0, personalPreference: 0, usageHistory: 0, paperProfile: 0 },
       addScore = (key, points) => {
         u += points;
         scoreBreakdown[key] += points;
@@ -2391,7 +2391,7 @@ function jt(e, t = {}) {
     }
     if (a.lubrication !== null) {
       m += 10;
-      addScore(`inkEffects`, Math.round(a.lubrication * 4 * l[0]));
+      addScore(`lubrication`, Math.round(a.lubrication * 4 * l[0]));
       s.push(`윤활감 평가 반영`);
     }
     if (a.shimmer) {
@@ -2399,7 +2399,7 @@ function jt(e, t = {}) {
       c.push(n.shimmerLevel
         ? `펄/쉬머: 피드 막힘·세척 주의 · 강도 ${Math.round(a.shimmerStrength * 100)}%`
         : `펄/쉬머: 피드 막힘·세척 주의 (강도 미기록)`);
-    } else addScore(`inkEffects`, 3 * l[2]);
+    }
     if (a.sheen) {
       addScore(`inkEffects`, -Math.round(3 * a.sheenStrength * l[2]));
       addScore(`inkEffects`, Math.round(4 * a.sheenStrength * l[3]));
@@ -2645,7 +2645,8 @@ function jt(e, t = {}) {
         { key: `base`, label: `기본 점수`, points: 58 },
         { key: `penInkFlow`, label: `펜·잉크 흐름`, points: scoreBreakdown.penInkFlow },
         { key: `paperEvidence`, label: `번짐·종이별 시필`, points: scoreBreakdown.paperEvidence },
-        { key: `inkEffects`, label: `잉크 효과·윤활`, points: scoreBreakdown.inkEffects },
+        { key: `inkEffects`, label: `잉크 시각 효과 (테·농담·쉬머)`, points: scoreBreakdown.inkEffects },
+        { key: `lubrication`, label: `윤활감`, points: scoreBreakdown.lubrication },
         { key: `colorHarmony`, label: `색상 조화`, points: scoreBreakdown.colorHarmony },
         { key: `personalPreference`, label: `사용자 선호 · 테`, points: scoreBreakdown.personalPreference },
         { key: `usageHistory`, label: `실제 사용 평가`, points: scoreBreakdown.usageHistory },
@@ -10887,6 +10888,7 @@ function RecommendationScoreDetails({ match }) {
               children: [H(`span`, { children: row.label }), H(`b`, { children: `${pointText(row.points)}점` })],
             }, row.label)),
           }),
+          H(`p`, { class: `hint`, children: `미기록된 효과·윤활은 가산하거나 감점하지 않아요.` }),
           match.tryNextBonus > 0 && H(`p`, { class: `hint`, children: `다음 시필 보너스 +${match.tryNextBonus}점은 미시필 조합 탐색용이며 적합도 점수에는 포함되지 않아요.` }),
           match.scoreWasCapped && H(`p`, { class: `hint`, children: `계산값은 앱의 8~95점 범위로 제한했어요.` }),
         ],
@@ -16479,7 +16481,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.138.6`;
+  oo = `1.138.7`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
