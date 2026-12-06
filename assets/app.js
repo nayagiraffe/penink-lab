@@ -5421,7 +5421,8 @@ function qn({ kind: e, rec: t, onClose: n }) {
     [c, l] = R(!1),
     [u, d] = R(``),
     [f, p] = R(``),
-    [photoRegion, setPhotoRegion] = R({ col: 1, row: 1 });
+    [photoRegion, setPhotoRegion] = R({ col: 1, row: 1 }),
+    [photoAspect, setPhotoAspect] = R(`1 / 1`);
   z(() => {
     let e = ``,
       n = !1;
@@ -5580,8 +5581,17 @@ function qn({ kind: e, rec: t, onClose: n }) {
           ? e === `pens`
             ? H(`div`, {
                 class: `color-crop-preview pen-color-crop-preview`,
+                style: { aspectRatio: photoAspect },
                 children: [
-                  H(`img`, { src: u, alt: `만년필 사진, 색을 추출할 영역을 선택하세요` }),
+                  H(`img`, {
+                    src: u,
+                    alt: `만년필 사진, 색을 추출할 영역을 선택하세요`,
+                    onLoad: (event) => {
+                      let image = event.target;
+                      if (image.naturalWidth && image.naturalHeight)
+                        setPhotoAspect(`${image.naturalWidth} / ${image.naturalHeight}`);
+                    },
+                  }),
                   H(`div`, {
                     class: `color-crop-grid pen-color-crop-grid`,
                     children: Array.from({ length: 9 }, (_, index) => {
@@ -16463,7 +16473,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.137.8`;
+  oo = `1.137.9`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
