@@ -11185,43 +11185,46 @@ function mi() {
                   class: `reco-main`,
                   children: [
                     H(`div`, {
-                      class: `name`,
+                      class: `reco-summary`,
                       children: [
-                        H(`button`, {
-                          class: `name-btn`,
-                          type: `button`,
-                          "data-detail": e.item.id,
-                          onClick: () => A(`detail`, e.item.id, e),
+                        H(`div`, {
+                          class: `name`,
                           children: [
-                            H(`b`, { children: e.item.brand }),
-                            ` `,
-                            e.item.name,
+                            H(`button`, {
+                              class: `name-btn`,
+                              type: `button`,
+                              "data-detail": e.item.id,
+                              onClick: () => A(`detail`, e.item.id, e),
+                              children: [
+                                H(`b`, { children: e.item.brand }),
+                                ` `,
+                                e.item.name,
+                              ],
+                            }),
+                            b &&
+                              Rn(S, e.item) &&
+                              H(`span`, {
+                                class: `tag cur`,
+                                children: `현재 잉입`,
+                              }),
                           ],
                         }),
-                        b &&
-                          Rn(S, e.item) &&
-                          H(`span`, {
-                            class: `tag cur`,
-                            children: `현재 잉입`,
+                        H(`div`, {
+                          class: `bar-score`,
+                          role: `img`,
+                          "aria-label": `적합도 ${e.score}점`,
+                          children: H(`span`, {
+                            "data-tier":
+                              e.score >= 75 ? `hi` : e.score >= 55 ? `mid` : `lo`,
+                            style: {
+                              width: e.score + `%`,
+                              background: J(b ? e.ink : S),
+                            },
                           }),
-                      ],
-                    }),
-                    H(`div`, {
-                      class: `bar-score`,
-                      role: `img`,
-                      "aria-label": `적합도 ${e.score}점`,
-                      children: H(`span`, {
-                        "data-tier":
-                          e.score >= 75 ? `hi` : e.score >= 55 ? `mid` : `lo`,
-                        style: {
-                          width: e.score + `%`,
-                          background: J(b ? e.ink : S),
-                        },
-                      }),
-                    }),
-                    H(`div`, {
-                      class: `score`,
-                      children: [
+                        }),
+                        H(`div`, {
+                          class: `score`,
+                          children: [
                         `적합도 `,
                         H(`b`, { children: [e.score, `점`] }),
                         m === `tryNext` &&
@@ -11269,6 +11272,8 @@ function mi() {
                               `점`,
                             ],
                           }),
+                          ],
+                        }),
                       ],
                     }),
                     b && H(`div`, {
@@ -11311,8 +11316,6 @@ function mi() {
                         }),
                       ],
                     }),
-                    H(RecommendationScoreDetails, { match: e }),
-                    H(pi, { r: e, base: S, isPen: b, curInk: T }),
                     !b && ((e.why || []).length > 0 || (e.warnings || []).length > 0) &&
                       H(`div`, {
                         class: `reco-card-info`,
@@ -11327,15 +11330,21 @@ function mi() {
                           }),
                         ],
                       }),
-                    b &&
-                      H(`button`, {
-                        class: `chip`,
-                        type: `button`,
-                        "data-use": e.ink.id,
-                        onClick: () =>
-                          Rn(S, e.ink) ? t(`이미 이 잉크가 들어 있어요`) : y(e),
-                        children: `이 잉크 넣기`,
-                      }),
+                    H(`div`, {
+                      class: `reco-actions`,
+                      children: [
+                        H(RecommendationScoreDetails, { match: e }),
+                        H(pi, { r: e, base: S, isPen: b, curInk: T }),
+                        b && H(`button`, {
+                          class: `chip`,
+                          type: `button`,
+                          "data-use": e.ink.id,
+                          onClick: () =>
+                            Rn(S, e.ink) ? t(`이미 이 잉크가 들어 있어요`) : y(e),
+                          children: `이 잉크 넣기`,
+                        }),
+                      ],
+                    }),
                   ],
                 }),
               ],
@@ -16473,7 +16482,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.139.0`;
+  oo = `1.139.1`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,

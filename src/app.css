@@ -1340,9 +1340,10 @@ select.input {
   color: var(--on-ink);
 }
 .reco-row:has(.reco-lead) {
-  align-items: flex-start;
+  align-items: stretch;
 }
 .reco-lead {
+  align-self: flex-start;
   flex: none;
   place-items: center;
   width: 72px;
@@ -1689,7 +1690,18 @@ select.input {
   flex: 1;
   gap: 6px;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.reco-summary {
   display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.reco-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
 }
 .reco-card-info {
   background: var(--sunken);
@@ -1728,6 +1740,14 @@ select.input {
   min-height: 22px;
   padding: 2px 8px;
   font-size: 11.5px;
+}
+@media (min-width: 901px) {
+  .reco-summary {
+    min-height: 230px;
+  }
+  .reco-card-info {
+    flex: 1;
+  }
 }
 .swap-pen {
   margin: 0;
