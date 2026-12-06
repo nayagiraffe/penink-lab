@@ -11703,7 +11703,7 @@ function PaperProfilesPage() {
           children: `자주 쓰는 종이를 먼저 등록해 주세요. 시필할 때 선택할 수 있어요.`,
         }),
       H(`ul`, {
-        class: `log`,
+        class: `log paper-profile-grid`,
         children: paperProfiles.map((t) => {
           let paperTestCount = a(t),
             unlinkedCount = unlinkedPaperTests(t).length,
@@ -16238,7 +16238,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.137.1`;
+  oo = `1.137.2`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,

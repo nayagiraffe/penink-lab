@@ -2885,6 +2885,19 @@ details summary {
   gap: 3px;
   min-width: 0;
 }
+.paper-profile-grid {
+  align-items: stretch;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+.paper-profile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.paper-profile-card > .actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .paper-similar-info small {
   overflow-wrap: anywhere;
 }
