@@ -5573,73 +5573,77 @@ function qn({ kind: e, rec: t, onClose: n }) {
       l(!1);
     }
   }
+  let albumPicker = H(`label`, {
+      class: `btn outline` + (c ? ` disabled` : ``),
+      children: [
+        `📁 앨범에서 선택`,
+        H(`input`, { type: `file`, accept: `image/*`, hidden: !0, disabled: c, "data-pick": `album`, onChange: m }),
+      ],
+    }),
+    cameraPicker = H(`label`, {
+      class: `btn outline` + (c ? ` disabled` : ``),
+      children: [
+        `📷 카메라로 촬영`,
+        H(`input`, { type: `file`, accept: `image/*`, capture: `environment`, hidden: !0, disabled: c, "data-pick": `camera`, onChange: m }),
+      ],
+    }),
+    photoRatio = photoAspect.split(` / `).map(Number),
+    cropPreview = u
+      ? e === `pens`
+        ? H(`div`, {
+            class: `color-crop-preview pen-color-crop-preview`,
+            style: {
+              aspectRatio: photoAspect,
+              width: `min(100%, ${Math.min(400, 260 * (photoRatio[0] / (photoRatio[1] || 1)))}px)`,
+            },
+            children: [
+              H(`img`, {
+                src: u,
+                alt: `만년필 사진, 색을 추출할 영역을 선택하세요`,
+                onLoad: (event) => {
+                  let image = event.target;
+                  if (image.naturalWidth && image.naturalHeight)
+                    setPhotoAspect(`${image.naturalWidth} / ${image.naturalHeight}`);
+                },
+              }),
+              H(`div`, {
+                class: `color-crop-grid pen-color-crop-grid`,
+                children: Array.from({ length: 9 }, (_, index) => {
+                  let col = index % 3,
+                    row = Math.floor(index / 3),
+                    selected = photoRegion.col === col && photoRegion.row === row;
+                  return H(`button`, {
+                    class: `color-crop-cell` + (selected ? ` selected` : ``),
+                    type: `button`,
+                    "aria-label": `${row + 1}행 ${col + 1}열 영역 선택`,
+                    "aria-pressed": selected,
+                    disabled: c,
+                    onClick: () => setPhotoRegion({ col, row }),
+                    children: `${row + 1} · ${col + 1}`,
+                  });
+                }),
+              }),
+            ],
+          })
+        : H(`img`, { src: u, alt: `` })
+      : H(`span`, { class: `muted`, children: `아직 사진이 없어요` });
   return H(W, {
     title: t.brand
       ? `사진 · ${t.brand} ${t.name}`
       : `시필 사진 · ${t.date || ``}`,
     onClose: n,
     children: [
-      H(`div`, {
-        class: `photo-prev` + (e === `pens` && u ? ` pen-color-photo-prev` : ``),
-        children: u
-          ? e === `pens`
-            ? H(`div`, {
-                class: `color-crop-preview pen-color-crop-preview`,
-                style: { aspectRatio: photoAspect },
+      e === `pens` && t.photo && u
+        ? H(`div`, {
+            class: `pen-photo-tools-layout`,
+            children: [
+              H(`div`, { class: `photo-prev pen-color-photo-prev`, children: cropPreview }),
+              H(`div`, {
+                class: `stack pen-photo-actions`,
                 children: [
-                  H(`img`, {
-                    src: u,
-                    alt: `만년필 사진, 색을 추출할 영역을 선택하세요`,
-                    onLoad: (event) => {
-                      let image = event.target;
-                      if (image.naturalWidth && image.naturalHeight)
-                        setPhotoAspect(`${image.naturalWidth} / ${image.naturalHeight}`);
-                    },
-                  }),
-                  H(`div`, {
-                    class: `color-crop-grid pen-color-crop-grid`,
-                    children: Array.from({ length: 9 }, (_, index) => {
-                      let col = index % 3,
-                        row = Math.floor(index / 3),
-                        selected = photoRegion.col === col && photoRegion.row === row;
-                      return H(`button`, {
-                        class: `color-crop-cell` + (selected ? ` selected` : ``),
-                        type: `button`,
-                        "aria-label": `${row + 1}행 ${col + 1}열 영역 선택`,
-                        "aria-pressed": selected,
-                        disabled: c,
-                        onClick: () => setPhotoRegion({ col, row }),
-                        children: `${row + 1} · ${col + 1}`,
-                      });
-                    }),
-                  }),
-                ],
-              })
-            : H(`img`, { src: u, alt: `` })
-          : H(`span`, { class: `muted`, children: `아직 사진이 없어요` }),
-      }),
-      e === `pens` && t.photo && H(`div`, {
-        class: `stack pen-photo-color-tools`,
-        children: [
           H(`p`, {
-            class: `hint center`,
-            children: `사진에서 만년필 몸통이 있는 칸을 선택한 뒤 그 영역의 대표색을 추출하세요.`,
-          }),
-          H(`div`, {
-            class: `color-crop-selectors`,
-            children: Array.from({ length: 9 }, (_, index) => {
-              let col = index % 3,
-                row = Math.floor(index / 3),
-                selected = photoRegion.col === col && photoRegion.row === row;
-              return H(`button`, {
-                class: `color-crop-selector` + (selected ? ` selected` : ``),
-                type: `button`,
-                disabled: c,
-                "aria-pressed": selected,
-                onClick: () => setPhotoRegion({ col, row }),
-                children: `${row + 1} · ${col + 1}`,
-              });
-            }),
+                    class: `hint`,
+                    children: `사진에서 몸통이 잘 보이는 칸을 선택하세요.`,
           }),
           H(`button`, {
             class: `btn primary`,
@@ -5648,47 +5652,29 @@ function qn({ kind: e, rec: t, onClose: n }) {
             onClick: () => extractPenRegion(!1),
             children: c ? `선택 영역 분석 중…` : `선택한 영역에서 몸통 색 추출`,
           }),
-          H(`button`, {
-            class: `btn outline`,
-            type: `button`,
-            disabled: c,
-            onClick: () => extractPenRegion(!0),
-            children: `검정·회색 펜 색 추출 (무채색 포함)`,
-          }),
-        ],
-      }),
+                  albumPicker,
+                  cameraPicker,
+                  H(`details`, {
+                    class: `pen-neutral-extract`,
+                    children: [
+                      H(`summary`, { children: `검정·회색 펜 색 추출` }),
+                      H(`button`, {
+                        class: `btn outline`, type: `button`, disabled: c,
+                        onClick: () => extractPenRegion(!0),
+                        children: `선택 영역에 무채색 포함`,
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          })
+        : H(`div`, { class: `photo-prev`, children: cropPreview }),
       H(`div`, {
         class: `stack`,
         children: [
-          H(`label`, {
-            class: `btn primary` + (c ? ` disabled` : ``),
-            children: [
-              `📁 앨범에서 선택`,
-              H(`input`, {
-                type: `file`,
-                accept: `image/*`,
-                hidden: !0,
-                disabled: c,
-                "data-pick": `album`,
-                onChange: m,
-              }),
-            ],
-          }),
-          H(`label`, {
-            class: `btn` + (c ? ` disabled` : ``),
-            children: [
-              `📷 카메라로 촬영`,
-              H(`input`, {
-                type: `file`,
-                accept: `image/*`,
-                capture: `environment`,
-                hidden: !0,
-                disabled: c,
-                "data-pick": `camera`,
-                onChange: m,
-              }),
-            ],
-          }),
+          (e !== `pens` || !t.photo || !u) && albumPicker,
+          (e !== `pens` || !t.photo || !u) && cameraPicker,
           H(`form`, {
             class: `url-form`,
             onSubmit: g,
@@ -16484,7 +16470,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.138.0`;
+  oo = `1.138.1`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,
