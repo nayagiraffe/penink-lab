@@ -5621,8 +5621,68 @@ function TestPhotoViewer({ test, onClose }) {
     onClose,
     className: `photo-viewer-sheet`,
     children: src
-      ? H(`img`, { class: `test-photo-full`, src, alt: `시필 사진 확대 보기` })
+      ? H(TestPhotoMagnifier, { src })
       : H(`p`, { class: `hint center`, role: failed ? `alert` : `status`, children: failed ? `사진을 불러오지 못했어요.` : `사진을 불러오는 중…` }),
+  });
+}
+function TestPhotoMagnifier({ src }) {
+  let frameRef = ft(null),
+    imageRef = ft(null),
+    active = ft(!1),
+    [lens, setLens] = R(null),
+    diameter = 148,
+    zoom = 3;
+  let updateLens = (event) => {
+    let image = imageRef.current,
+      frame = frameRef.current;
+    if (!image || !frame) return;
+    let imageRect = image.getBoundingClientRect(),
+      frameRect = frame.getBoundingClientRect(),
+      x = Math.max(0, Math.min(imageRect.width, event.clientX - imageRect.left)),
+      y = Math.max(0, Math.min(imageRect.height, event.clientY - imageRect.top)),
+      left = Math.max(0, Math.min(frameRect.width - diameter, x - diameter / 2)),
+      top = Math.max(0, Math.min(frameRect.height - diameter, y - diameter / 2));
+    setLens({
+      left,
+      top,
+      backgroundImage: `url("${src}")`,
+      backgroundSize: `${imageRect.width * zoom}px ${imageRect.height * zoom}px`,
+      backgroundPosition: `${diameter / 2 - x * zoom}px ${diameter / 2 - y * zoom}px`,
+    });
+  };
+  return H(`div`, {
+    class: `test-photo-magnifier`,
+    ref: frameRef,
+    role: `group`,
+    "aria-label": `사진을 누른 채 움직이면 해당 부분을 세 배 확대해 볼 수 있어요.`,
+    onPointerDown: (event) => {
+      event.preventDefault();
+      active.current = !0;
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      updateLens(event);
+    },
+    onPointerMove: (event) => active.current && updateLens(event),
+    onPointerUp: () => {
+      active.current = !1;
+      setLens(null);
+    },
+    onPointerCancel: () => {
+      active.current = !1;
+      setLens(null);
+    },
+    onLostPointerCapture: () => {
+      active.current = !1;
+      setLens(null);
+    },
+    children: [
+      H(`img`, { class: `test-photo-full`, src, alt: `시필 사진 확대 보기`, ref: imageRef, draggable: !1 }),
+      H(`p`, { class: `test-photo-magnifier-hint`, children: `사진을 누른 채 움직이면 해당 부분이 3배 확대돼요.` }),
+      lens && H(`div`, {
+        class: `test-photo-magnifier-lens`,
+        style: { left: `${lens.left}px`, top: `${lens.top}px`, backgroundImage: lens.backgroundImage, backgroundSize: lens.backgroundSize, backgroundPosition: lens.backgroundPosition },
+        "aria-hidden": `true`,
+      }),
+    ],
   });
 }
 function TestPhotoThumbnail({ test, photos, onZoom }) {
@@ -16178,7 +16238,7 @@ var ro = {
     [`inks`, `잉크`],
     [`pens`, `만년필`],
   ],
-  oo = `1.137.0`;
+  oo = `1.137.1`;
 function so({ message: e }) {
   return H(`main`, {
     class: `fatal`,

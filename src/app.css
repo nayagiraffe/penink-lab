@@ -2021,6 +2021,33 @@ select.input {
   max-width: 100%;
   object-fit: contain;
 }
+.test-photo-magnifier {
+  justify-self: center;
+  max-width: 100%;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  width: fit-content;
+}
+.test-photo-magnifier-hint {
+  color: #fff;
+  font-size: 12px;
+  margin-top: 7px;
+  text-align: center;
+}
+.test-photo-magnifier-lens {
+  background-color: #111;
+  background-repeat: no-repeat;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 3px 18px #000c;
+  height: 148px;
+  pointer-events: none;
+  position: absolute;
+  width: 148px;
+  z-index: 2;
+}
 .dt {
   grid-template-columns: auto 1fr;
   gap: 8px 14px;
